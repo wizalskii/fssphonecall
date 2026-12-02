@@ -125,6 +125,7 @@
   font-weight: 500;
   overflow-wrap: anywhere;
 }
+.cell-suggested small { display: block; margin-top: 2px; color: var(--cell-muted); font-size: 13px; font-weight: 400; }
 .cell-contacts li button:focus-visible { outline-offset: -3px; }
 .cell-contacts li button:active { opacity: .5; }
 .cell-empty { padding: 110px 16px; text-align: center; color: var(--cell-muted); font-size: 21px; font-weight: 600; }
@@ -171,6 +172,8 @@
 .cell-round svg { width: 34px; }
 .cell-round[aria-pressed="true"] { background: #fff; color: #182a45; }
 .cell-round-end { background: #e5342b; }
+.cell-round-answer { background: #2fb457; }
+.cell-call-hold { margin-top: 10px; padding: 3px 14px; border: 1.5px solid rgba(255, 255, 255, .6); border-radius: 4px; font-size: 14px; letter-spacing: .04em; }
 .cell-round:disabled { opacity: .4; }
 
 /* On a real phone, fill the screen */

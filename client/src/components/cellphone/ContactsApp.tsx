@@ -3,12 +3,14 @@ import { SearchIcon } from './Icons';
 
 interface ContactsAppProps {
   contacts: Contact[];
+  /** The contact for where the pilot is now, if known. */
+  suggested?: Contact;
   query: string;
   onSearch: (query: string) => void;
   onSelect: (contact: Contact) => void;
 }
 
-export default function ContactsApp({ contacts, query, onSearch, onSelect }: ContactsAppProps) {
+export default function ContactsApp({ contacts, suggested, query, onSearch, onSelect }: ContactsAppProps) {
   const sections = groupContacts(searchContacts(contacts, query));
   return (
     <div className="cell-contacts">
@@ -18,6 +20,19 @@ export default function ContactsApp({ contacts, query, onSearch, onSelect }: Con
         <input type="search" placeholder="Search" aria-label="Search contacts" autoComplete="off"
           value={query} onChange={e => onSearch(e.target.value)} />
       </label>
+      {suggested && !query.trim() && (
+        <section aria-label="Suggested" className="cell-suggested">
+          <h2>Suggested</h2>
+          <ul>
+            <li>
+              <button type="button" onClick={() => onSelect(suggested)}>
+                {suggested.name}
+                <small>For your location</small>
+              </button>
+            </li>
+          </ul>
+        </section>
+      )}
       {sections.length === 0 ? (
         <p className="cell-empty">{contacts.length === 0 ? 'No Contacts' : 'No Results'}</p>
       ) : sections.map(({ letter, contacts: list }) => (

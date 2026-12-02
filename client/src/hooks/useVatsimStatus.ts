@@ -8,12 +8,15 @@ interface VatsimStatus {
   type: 'pilot' | 'controller' | 'atis' | null;
   callsign: string | null;
   frequency: string | null;
+  /** The ZLC center sector a pilot is in, or null outside ZLC. */
+  sector?: string | null;
   requireConnection: boolean;
 }
 
-export function useVatsimStatus() {
+/** Looks up the signed-in user on VATSIM, or `testCid` when a tester has set one. */
+export function useVatsimStatus(testCid?: string) {
   const { token, user } = useAuth();
-  const cid = user?.cid;
+  const cid = testCid || user?.cid;
   const [status, setStatus] = useState<VatsimStatus | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -28,7 +31,7 @@ export function useVatsimStatus() {
 
     const fetchStatus = async () => {
       try {
-        const res = await fetch(`${SERVER_URL}/vatsim-status?cid=${cid}`, {
+        const res = await fetch(`${SERVER_URL}/vatsim-status?cid=${encodeURIComponent(cid)}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok && !cancelled) {

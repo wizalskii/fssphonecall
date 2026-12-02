@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { MAX_CALLSIGN_LENGTH } from '@fssphone/shared';
 import type { Call, Controller } from '@fssphone/shared';
-import { checkCallRequest, checkRegistration, cleanCallsign, parseClientMessage } from '../requests';
+import {
+  CALL_COOLDOWN_MS, checkCallRequest, checkRegistration, cleanCallsign, cooldownLeft, isCid, parseClientMessage,
+} from '../requests';
 
 const controller: Controller = { id: 'c', cid: '1', callsign: 'SEA_RAD', connectionId: 'x', status: 'online' };
 const call: Call = {
@@ -57,6 +59,34 @@ describe('checkCallRequest', () => {
   });
 });
 
+describe('lines', () => {
+  it('lets a call ring while the controller has a free line', () => {
+    expect(checkCallRequest({ id: 'c', cid: '1', callsign: 'SEA', status: 'online', connectionId: 'x' }, undefined, 3)).toBeNull();
+  });
+
+  it('reports busy once every line is in use', () => {
+    expect(checkCallRequest({ id: 'c', cid: '1', callsign: 'SEA', status: 'online', connectionId: 'x' }, undefined, 4))
+      .toMatchObject({ code: 'busy' });
+  });
+});
+
+describe('cooldown', () => {
+  it('counts down in whole seconds and ends on time', () => {
+    expect(cooldownLeft(undefined, 1000)).toBe(0);
+    expect(cooldownLeft(1000 + CALL_COOLDOWN_MS, 1000)).toBe(15);
+    expect(cooldownLeft(2500, 1000)).toBe(2);
+    expect(cooldownLeft(1000, 1000)).toBe(0);
+    expect(cooldownLeft(999, 1000)).toBe(0);
+  });
+});
+
+describe('isCid', () => {
+  it.each(['1', '1234567', '9999999999'])('accepts %s', value => expect(isCid(value)).toBe(true));
+  it.each(['', '0', '012', '12a', ' 12', '12345678901', 12, null, undefined])('refuses %s', value => {
+    expect(isCid(value)).toBe(false);
+  });
+});
+
 describe('parseClientMessage', () => {
   const route = { callId: 'a', from: 'x', to: 'y' };
 
@@ -79,6 +109,29 @@ describe('parseClientMessage', () => {
     '{"type":"webrtc:ice-candidate","payload":{"callId":"a","from":"x","candidate":{}}}',
   ])('ignores %s', (text) => {
     expect(parseClientMessage(text)).toBeNull();
+  });
+
+  it.each([
+    { type: 'call:hold', payload: { callId: 'a' } },
+    { type: 'call:resume', payload: { callId: 'a' } },
+    { type: 'call:dial', payload: { cid: '1234567' } },
+    { type: 'phone:ready', payload: { ready: false } },
+    { type: 'test:caller-id', payload: { cid: '1234567' } },
+    { type: 'test:caller-id', payload: { cid: null } },
+  ])('accepts $type', (msg) => {
+    expect(parseClientMessage(JSON.stringify(msg))).toEqual(msg);
+  });
+
+  it.each([
+    { type: 'call:hold', payload: {} },
+    { type: 'call:resume', payload: { callId: 4 } },
+    { type: 'call:dial', payload: { cid: 'N123AB' } },
+    { type: 'call:dial', payload: { cid: 1234567 } },
+    { type: 'phone:ready', payload: { ready: 'yes' } },
+    { type: 'test:caller-id', payload: {} },
+    { type: 'test:caller-id', payload: { cid: '0' } },
+  ])('ignores a malformed $type', (msg) => {
+    expect(parseClientMessage(JSON.stringify(msg))).toBeNull();
   });
 
   it.each([

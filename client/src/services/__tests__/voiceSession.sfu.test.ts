@@ -179,6 +179,21 @@ describe('VoiceSession through the media server', () => {
     expect(mic.track).toMatchObject({ enabled: false, stopped: true });
   });
 
+  it('turns the mic off on hold, whatever the mute setting', async () => {
+    const { session } = await started();
+    expect(mic.track.enabled).toBe(true);
+    session.setHeld(true);
+    expect(mic.track.enabled).toBe(false);
+    session.setMuted(false);
+    expect(mic.track.enabled).toBe(false);
+    session.setHeld(false);
+    expect(mic.track.enabled).toBe(true);
+    session.setMuted(true);
+    session.setHeld(true);
+    session.setHeld(false);
+    expect(mic.track.enabled).toBe(false);
+  });
+
   it('does nothing after the call ends', async () => {
     const { session, peer } = await started();
     session.close();

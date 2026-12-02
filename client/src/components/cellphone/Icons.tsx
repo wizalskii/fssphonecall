@@ -12,6 +12,8 @@ const HANDSET = 'M5 3.5h3.2l1.6 4.4-2.1 1.6a13 13 0 0 0 6.8 6.8l1.6-2.1 4.4 1.6V
 
 export const CallIcon = () => <Icon fill="currentColor" stroke="none"><path d={HANDSET} /></Icon>;
 
+export const AnswerIcon = CallIcon;
+
 export const EndIcon = () => (
   <Icon fill="currentColor" stroke="none"><path d={HANDSET} transform="rotate(135 12 12)" /></Icon>
 );

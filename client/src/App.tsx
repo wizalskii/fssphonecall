@@ -7,6 +7,7 @@ import ControllerView from './pages/ControllerView';
 import AuthCallback from './pages/AuthCallback';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import Settings from './pages/Settings';
+import Admin from './pages/Admin';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import RatingGate from './components/common/RatingGate';
 
@@ -20,6 +21,9 @@ function App() {
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/settings" element={
           <ProtectedRoute><Settings /></ProtectedRoute>
+        } />
+        <Route path="/admin" element={
+          <ProtectedRoute><Admin /></ProtectedRoute>
         } />
         <Route path="/pilot" element={
           <ProtectedRoute><PilotView /></ProtectedRoute>

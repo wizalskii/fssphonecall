@@ -13,6 +13,10 @@ invocation_logs = true
 VATSIM_AUTH_URL = "https://auth.vatsim.net"
 CLIENT_URL = "https://client.virtualfssphone.cc"
 REQUIRE_VATSIM_CONNECTION = "false"
+# Test setting: lets a signed-in user choose the caller ID that controllers see. Set to "false" for real operations.
+ALLOW_TEST_CALLER_ID = "true"
+# CIDs that can open the admin page: activity log and bans.
+ADMIN_CIDS = "1282889,1449712"
 
 # Secrets (set via `wrangler secret put`):
 # VATSIM_CLIENT_ID

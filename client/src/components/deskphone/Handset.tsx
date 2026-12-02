@@ -1,16 +1,14 @@
-import type { DeskPhase } from '../../utils/callState';
-
 interface HandsetProps {
-  phase: DeskPhase;
+  ringing: boolean;
+  lifted: boolean;
   onAnswer: () => void;
   onHangUp: () => void;
 }
 
-export default function Handset({ phase, onAnswer, onHangUp }: HandsetProps) {
-  const ringing = phase === 'incoming';
-  const lifted = phase === 'answering' || phase === 'connecting' || phase === 'connected';
+export default function Handset({ ringing, lifted, onAnswer, onHangUp }: HandsetProps) {
   return (
     <div className="desk-cradle">
+      <span className={`desk-lamp ${ringing ? 'desk-lamp-on desk-flash' : ''}`} aria-hidden="true" />
       <button
         type="button"
         className={`desk-handset ${lifted ? 'desk-handset-lifted' : ''}`}

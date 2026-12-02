@@ -2,11 +2,10 @@ import { useNavigate, Link } from 'react-router-dom';
 import { canControl } from '@fssphone/shared';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import BetaDisclaimer from '../components/common/BetaDisclaimer';
 
 export default function Home() {
   const navigate = useNavigate();
-  const { user, isLoading, login, logout } = useAuth();
+  const { user, isLoading, isAdmin, login, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
 
   return (
@@ -20,6 +19,9 @@ export default function Home() {
               <button onClick={() => navigate('/settings')} className="hw-btn px-2 py-1 text-xs text-gray-400" title="Settings">
                 {'\u2699'}
               </button>
+              {isAdmin && (
+                <button onClick={() => navigate('/admin')} className="hw-btn px-2 py-1 text-xs text-gray-400">Admin</button>
+              )}
               <button onClick={toggleTheme} className="hw-btn px-2 py-1 text-xs text-gray-400" title="Toggle theme">
                 {theme === 'dark' ? '\u2600' : '\u263E'}
               </button>
@@ -32,8 +34,6 @@ export default function Home() {
             <div className="lcd-text lcd-dim text-xs tracking-wider">IFR CLEARANCE DELIVERY — WEBRTC VOICE</div>
             <div className="lcd-text lcd-dim text-xs mt-2">VATSIM • ZLC ARTCC SALT LAKE CITY</div>
           </div>
-
-          <BetaDisclaimer />
 
           {isLoading ? (
             <div className="lcd-display p-4 text-center">

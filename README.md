@@ -8,8 +8,6 @@ vFSS Phone is a web-based Flight Service Station (FSS) phone for VATSIM, built f
 
 [Open the web app](https://client.virtualfssphone.cc)
 
-> **Don't use this for live VATSIM operations or real-world aviation.** Use approved VATSIM channels. This project is not affiliated with or endorsed by VATSIM or the FAA.
-
 ## Current features
 
 - Sign in with VATSIM

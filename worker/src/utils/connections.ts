@@ -1,3 +1,4 @@
+import { MAX_LINES } from '@fssphone/shared';
 import type { Call, Controller } from '@fssphone/shared';
 
 /**
@@ -62,9 +63,12 @@ export function reconcile(controllers: Controller[], calls: Call[], live: Set<st
     live.has(call.controllerConnectionId) && controllerIds.has(call.controllerId);
 
   const keptCalls = calls.filter(isWhole);
-  const onCall = new Set(keptCalls.map(call => call.controllerId));
+  const lines = new Map<string, number>();
+  for (const call of keptCalls) lines.set(call.controllerId, (lines.get(call.controllerId) ?? 0) + 1);
   return {
-    controllers: keptControllers.map((c): Controller => ({ ...c, status: onCall.has(c.id) ? 'busy' : 'online' })),
+    // A controller is only busy once every line is in use
+    controllers: keptControllers.map((c): Controller =>
+      ({ ...c, status: (lines.get(c.id) ?? 0) >= MAX_LINES ? 'busy' : 'online' })),
     calls: keptCalls,
     brokenCalls: calls.filter(call => !isWhole(call)),
   };
