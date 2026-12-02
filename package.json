@@ -7,13 +7,13 @@
     "client",
     "worker",
     "shared",
-    "electron"
+    "desktop"
   ],
   "scripts": {
     "dev": "concurrently \"cd worker && npm run dev\" \"cd client && npm run dev:local\"",
-    "dev:electron": "concurrently \"cd client && npm run dev:local\" \"cd electron && npm run dev\"",
+    "dev:desktop": "cd desktop && npm run dev",
     "build": "cd shared && npm run build && cd ../client && npm run build",
-    "build:electron": "cd shared && npm run build && cd ../client && npm run build && cd ../electron && npm run build && npm run dist",
+    "build:desktop": "cd shared && npm run build && cd ../desktop && npm run build",
     "build:shared": "cd shared && npm run build",
     "build:client": "cd client && npm run build",
     "deploy:worker": "cd worker && npm run deploy",
@@ -32,9 +32,6 @@
   "author": "",
   "license": "MIT",
   "overrides": {
-    "ws": "^8.23.1",
-    "tar": "^8.0.5",
-    "minimatch@^9.0.3": "^11.0.10",
-    "minimatch@^10.0.3": "^11.0.10"
+    "ws": "^8.23.1"
   }
 }
