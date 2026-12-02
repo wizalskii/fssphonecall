@@ -80,6 +80,27 @@ describe('parseClientMessage', () => {
   ])('ignores %s', (text) => {
     expect(parseClientMessage(text)).toBeNull();
   });
+
+  it.each([
+    { type: 'voice:publish', payload: { callId: 'a', sdp: { type: 'offer', sdp: 'v=0' }, mid: '0' } },
+    { type: 'voice:ready', payload: { callId: 'a' } },
+    { type: 'voice:answer', payload: { callId: 'a', sdp: { type: 'answer', sdp: 'v=0' } } },
+  ])('accepts $type', (msg) => {
+    expect(parseClientMessage(JSON.stringify(msg))).toEqual(msg);
+  });
+
+  it.each([
+    { type: 'voice:publish', payload: { callId: 'a', sdp: { type: 'answer', sdp: 'v=0' }, mid: '0' } },
+    { type: 'voice:publish', payload: { callId: 'a', sdp: { type: 'offer', sdp: 'v=0' } } },
+    { type: 'voice:publish', payload: { callId: 'a', sdp: { type: 'offer', sdp: 'v=0' }, mid: 'x'.repeat(17) } },
+    { type: 'voice:publish', payload: { callId: 'a', sdp: { type: 'offer' }, mid: '0' } },
+    { type: 'voice:publish', payload: { callId: 'a', sdp: { type: 'offer', sdp: 'x'.repeat(20_001) }, mid: '0' } },
+    { type: 'voice:ready', payload: {} },
+    { type: 'voice:answer', payload: { callId: 'a', sdp: { type: 'offer', sdp: 'v=0' } } },
+    { type: 'voice:answer', payload: { callId: 'a' } },
+  ])('ignores a malformed $type', (msg) => {
+    expect(parseClientMessage(JSON.stringify(msg))).toBeNull();
+  });
 });
 
 describe('callsign limits', () => {

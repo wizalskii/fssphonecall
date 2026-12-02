@@ -158,7 +158,8 @@ export class WebSocketService {
     // The user may have signed out while waiting
     if (isOld()) return;
 
-    const query = new URLSearchParams({ ticket, client: this.clientId });
+    // 'voice' tells the server this page can send call audio through the media server
+    const query = new URLSearchParams({ ticket, client: this.clientId, voice: 'sfu' });
     const ws = new WebSocket(`${SERVER_URL.replace(/^http/, 'ws')}/ws?${query}`);
     this.ws = ws;
     ws.onmessage = (event) => { if (!isOld()) this.receive(event.data, attempt); };

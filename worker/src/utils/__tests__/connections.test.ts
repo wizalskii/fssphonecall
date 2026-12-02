@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Call, Controller } from '@fssphone/shared';
-import { STALE_AFTER_MS, canSendCloseCode, isSamePage, isStale, needsAlarm, readClientId, reconcile, sameRecord } from '../connections';
+import { STALE_AFTER_MS, canSendCloseCode, isSamePage, isStale, needsAlarm, readClientId, reconcile, sameRecord, supportsSfu } from '../connections';
 
 const controller = (id: string, status: Controller['status'] = 'busy'): Controller =>
   ({ id, cid: '1', callsign: id, connectionId: `conn-${id}`, status });
@@ -50,6 +50,14 @@ describe('replacing an old connection', () => {
     expect(isSamePage(page, { ...page, clientId: 'page-two' })).toBe(false);
     expect(isSamePage({ user: { cid: '1' } }, { user: { cid: '1' } })).toBe(false);
     expect(isSamePage({ ...page, user: { cid: '' } }, { ...page, user: { cid: '' } })).toBe(false);
+  });
+});
+
+describe('supportsSfu', () => {
+  it('is true only when the page says it can use the media server', () => {
+    expect(supportsSfu('https://x/ws?ticket=t&voice=sfu')).toBe(true);
+    expect(supportsSfu('https://x/ws?ticket=t')).toBe(false);
+    expect(supportsSfu('https://x/ws?voice=p2p')).toBe(false);
   });
 });
 

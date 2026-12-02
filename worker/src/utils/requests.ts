@@ -7,6 +7,13 @@ const isObject = (value: unknown): value is Fields =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const hasText = (value: Fields, ...keys: string[]) => keys.every(key => typeof value[key] === 'string');
 
+/** An audio-only session description is a few kilobytes. Anything much larger isn't one. */
+export const MAX_SDP_LENGTH = 20_000;
+
+const isDescription = (value: unknown, type: 'offer' | 'answer') =>
+  isObject(value) && value.type === type
+  && typeof value.sdp === 'string' && value.sdp.length > 0 && value.sdp.length <= MAX_SDP_LENGTH;
+
 /** Returns null for anything incomplete or unknown, so a bad message can't crash the handler. */
 export function parseClientMessage(text: string): ClientMessage | null {
   let msg: unknown;
@@ -34,6 +41,13 @@ export function parseClientMessage(text: string): ClientMessage | null {
         return hasText(payload, 'callId', 'from', 'to') && isObject(payload.sdp);
       case 'webrtc:ice-candidate':
         return hasText(payload, 'callId', 'from', 'to') && isObject(payload.candidate);
+      case 'voice:publish':
+        return hasText(payload, 'callId', 'mid') && (payload.mid as string).length <= 16
+          && isDescription(payload.sdp, 'offer');
+      case 'voice:ready':
+        return hasText(payload, 'callId');
+      case 'voice:answer':
+        return hasText(payload, 'callId') && isDescription(payload.sdp, 'answer');
       default:
         return false;
     }

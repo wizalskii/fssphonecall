@@ -1,13 +1,16 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { VatsimUser, Controller, ControllerRegistration, CallInitiation } from '@fssphone/shared';
-import type { ServerMessage, WebRTCSignal, ICECandidateData } from '@fssphone/shared';
+import type { ServerMessage, WebRTCSignal, ICECandidateData, VoiceDescription, VoicePublish } from '@fssphone/shared';
 import type { Call } from '@fssphone/shared';
 import { canControl } from '@fssphone/shared';
 import { ControllerRegistry } from './services/ControllerRegistry';
 import { CallManager } from './services/CallManager';
+import { RealtimeSfu } from './services/RealtimeSfu';
+import { VoiceRooms, roleOf } from './services/VoiceRooms';
+import type { VoiceRoom } from './services/VoiceRooms';
 import { checkCallRequest, checkRegistration, cleanCallsign, parseClientMessage } from './utils/requests';
 import { hasValidIdentity } from './utils/user';
-import { canSendCloseCode, isSamePage, isStale, needsAlarm, readClientId, reconcile, sameRecord } from './utils/connections';
+import { canSendCloseCode, isSamePage, isStale, needsAlarm, readClientId, reconcile, sameRecord, supportsSfu } from './utils/connections';
 import type { Env } from './index';
 
 const CLEANUP_INTERVAL_MS = 120_000;
@@ -19,23 +22,39 @@ interface ConnectionMeta {
   // No name: the lobby never needs it, and everything here could reach other users
   user: Omit<VatsimUser, 'name'>;
   controllerId?: string;
+  /** This page can send call audio through the media server. Older pages can't. */
+  sfu?: boolean;
 }
 
 /** Connections opened by older versions still have a name attached. Don't save it again. */
-function withoutName({ connectionId, clientId, user }: ConnectionMeta): ConnectionMeta {
+function withoutName({ connectionId, clientId, user, sfu }: ConnectionMeta): ConnectionMeta {
   const { cid, rating, ratingShort, ratingLong } = user;
-  return { connectionId, clientId, user: { cid, rating, ratingShort, ratingLong } };
+  return { connectionId, clientId, user: { cid, rating, ratingShort, ratingLong }, sfu };
 }
 
 export class LobbyDO extends DurableObject<Env> {
   private controllers: ControllerRegistry;
   private calls: CallManager;
+  /** Null when the media server isn't configured. Calls then connect browser to browser. */
+  private voice: VoiceRooms | null = null;
   private initialized = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.controllers = new ControllerRegistry();
     this.calls = new CallManager();
+    if (env.REALTIME_APP_ID && env.REALTIME_APP_SECRET) {
+      this.voice = new VoiceRooms({
+        media: new RealtimeSfu(env.REALTIME_APP_ID, env.REALTIME_APP_SECRET),
+        store: {
+          get: callId => this.ctx.storage.get<VoiceRoom>(`voice:${callId}`),
+          put: (callId, room) => this.ctx.storage.put(`voice:${callId}`, room),
+          delete: async callId => { await this.ctx.storage.delete(`voice:${callId}`); },
+        },
+        send: (connectionId, msg) => this.sendTo(connectionId, msg),
+        isActive: callId => this.calls.findById(callId)?.status === 'active',
+      });
+    }
 
     this.ctx.setWebSocketAutoResponse(
       new WebSocketRequestResponsePair('ping', 'pong')
@@ -84,6 +103,12 @@ export class LobbyDO extends DurableObject<Env> {
       const cleaned = this.calls.findById(call.id)!;
       if (!sameRecord(savedCalls.get(key), cleaned)) await this.ctx.storage.put(key, cleaned);
     }
+    // Audio setup records are only useful while their call exists
+    const liveCalls = new Set(state.calls.map(call => `voice:${call.id}`));
+    const savedVoice = await this.ctx.storage.list({ prefix: 'voice:' });
+    for (const key of savedVoice.keys()) {
+      if (!liveCalls.has(key)) await this.ctx.storage.delete(key);
+    }
     for (const call of state.brokenCalls) {
       await this.ctx.storage.delete(`call:${call.id}`);
       // Whoever is still connected needs to know the call is over
@@ -123,7 +148,9 @@ export class LobbyDO extends DurableObject<Env> {
     const [client, server] = Object.values(pair);
 
     const connectionId = crypto.randomUUID();
-    const meta: ConnectionMeta = { connectionId, clientId: readClientId(request.url), user };
+    const meta: ConnectionMeta = {
+      connectionId, clientId: readClientId(request.url), user, sfu: supportsSfu(request.url),
+    };
 
     // The client has given up on its old connection, even if it still looks open here.
     // Removing it now prevents a ghost controller in Contacts that nobody can answer.
@@ -175,6 +202,11 @@ export class LobbyDO extends DurableObject<Env> {
         break;
       case 'webrtc:ice-candidate':
         this.relayICE(msg.payload as ICECandidateData, meta);
+        break;
+      case 'voice:publish':
+      case 'voice:ready':
+      case 'voice:answer':
+        await this.handleVoice(msg.type, msg.payload!, meta);
         break;
     }
   }
@@ -291,6 +323,10 @@ export class LobbyDO extends DurableObject<Env> {
       return;
     }
     this.calls.updateStatus(data.callId, 'active');
+    // Both pages must support the media server. A page left open since before an update doesn't.
+    const [pilotSocket] = this.ctx.getWebSockets(call.pilotConnectionId);
+    const pilotMeta = pilotSocket?.deserializeAttachment() as ConnectionMeta | null | undefined;
+    call.voice = this.voice && meta.sfu && pilotMeta?.sfu ? 'sfu' : 'p2p';
 
     this.sendTo(call.pilotConnectionId, { type: 'call:established', payload: call });
     this.sendTo(meta.connectionId, { type: 'call:established', payload: call });
@@ -303,8 +339,7 @@ export class LobbyDO extends DurableObject<Env> {
     if (!call) return;
     if (call.controllerConnectionId !== meta.connectionId) return;
 
-    this.calls.end(data.callId);
-    this.ctx.storage.delete(`call:${data.callId}`);
+    this.forgetCall(data.callId);
 
     const controller = this.controllers.findById(call.controllerId);
     if (controller) {
@@ -322,8 +357,7 @@ export class LobbyDO extends DurableObject<Env> {
     // Only the pilot or controller in this call can hang up
     if (call.pilotConnectionId !== meta.connectionId && call.controllerConnectionId !== meta.connectionId) return;
 
-    this.calls.end(data.callId);
-    this.ctx.storage.delete(`call:${data.callId}`);
+    this.forgetCall(data.callId);
 
     const controller = this.controllers.findById(call.controllerId);
     if (controller) {
@@ -335,6 +369,37 @@ export class LobbyDO extends DurableObject<Env> {
     this.sendTo(call.controllerConnectionId, { type: 'call:ended', payload: { callId: data.callId } });
     // Broadcast fresh controller list so all clients have accurate state
     this.broadcast({ type: 'controllers:list', payload: this.controllers.getAll() });
+  }
+
+  /**
+   * Audio setup through the media server. Only the two people in an answered call can
+   * use it, and each is only ever given the other's audio.
+   */
+  private async handleVoice(
+    type: 'voice:publish' | 'voice:ready' | 'voice:answer',
+    data: VoicePublish | VoiceDescription | { callId: string },
+    meta: ConnectionMeta,
+  ): Promise<void> {
+    const call = this.calls.findById(data.callId);
+    if (!this.voice || !call || call.status !== 'active' || call.voice !== 'sfu') return;
+    const role = roleOf(call, meta.connectionId);
+    if (!role) return;
+
+    if (type === 'voice:publish') {
+      const { sdp, mid } = data as VoicePublish;
+      await this.voice.publish(call, role, sdp, mid);
+    } else if (type === 'voice:ready') {
+      await this.voice.ready(call, role);
+    } else {
+      await this.voice.answer(call, role, (data as VoiceDescription).sdp);
+    }
+  }
+
+  /** Removes a finished call and its audio setup record. */
+  private forgetCall(callId: string): void {
+    this.calls.end(callId);
+    this.ctx.storage.delete(`call:${callId}`);
+    void this.voice?.end(callId);
   }
 
   private relayWebRTC(type: 'webrtc:offer' | 'webrtc:answer', data: WebRTCSignal, meta: ConnectionMeta): void {
@@ -372,8 +437,7 @@ export class LobbyDO extends DurableObject<Env> {
         this.broadcast({ type: 'controller:updated', payload: ctrl });
         this.sendTo(ctrl.connectionId, { type: 'call:ended', payload: { callId: call.id, reason: 'Pilot disconnected' } });
       }
-      this.calls.end(call.id);
-      this.ctx.storage.delete(`call:${call.id}`);
+      this.forgetCall(call.id);
       this.broadcast({ type: 'controllers:list', payload: this.controllers.getAll() });
     }
   }
@@ -384,8 +448,7 @@ export class LobbyDO extends DurableObject<Env> {
   private endControllerCall(controllerId: string, reason: string): void {
     const call = this.calls.findByController(controllerId);
     if (!call) return;
-    this.calls.end(call.id);
-    this.ctx.storage.delete(`call:${call.id}`);
+    this.forgetCall(call.id);
     const ended: ServerMessage = { type: 'call:ended', payload: { callId: call.id, reason } };
     this.sendTo(call.pilotConnectionId, ended);
     this.sendTo(call.controllerConnectionId, ended);

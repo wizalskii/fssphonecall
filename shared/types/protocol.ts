@@ -15,6 +15,23 @@ export interface ICECandidateData {
   candidate: { candidate?: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null };
 }
 
+export interface SessionDescription {
+  type: string;
+  sdp?: string;
+}
+
+/** The caller's microphone offer for the media server. `mid` identifies the mic in the offer. */
+export interface VoicePublish {
+  callId: string;
+  sdp: SessionDescription;
+  mid: string;
+}
+
+export interface VoiceDescription {
+  callId: string;
+  sdp: SessionDescription;
+}
+
 export type ErrorCode = 'busy' | 'unavailable' | 'call_failed' | 'registration_failed';
 
 export interface ErrorPayload {
@@ -36,7 +53,10 @@ export type ClientMessage =
   | WsMessage<'call:hangup', { callId: string }>
   | WsMessage<'webrtc:offer', WebRTCSignal>
   | WsMessage<'webrtc:answer', WebRTCSignal>
-  | WsMessage<'webrtc:ice-candidate', ICECandidateData>;
+  | WsMessage<'webrtc:ice-candidate', ICECandidateData>
+  | WsMessage<'voice:publish', VoicePublish>
+  | WsMessage<'voice:ready', { callId: string }>
+  | WsMessage<'voice:answer', VoiceDescription>;
 
 export type ServerMessage =
   | WsMessage<'controllers:list', Controller[]>
@@ -49,5 +69,8 @@ export type ServerMessage =
   | WsMessage<'webrtc:offer', WebRTCSignal>
   | WsMessage<'webrtc:answer', WebRTCSignal>
   | WsMessage<'webrtc:ice-candidate', ICECandidateData>
+  | WsMessage<'voice:published', VoiceDescription>
+  | WsMessage<'voice:subscribe', VoiceDescription>
+  | WsMessage<'voice:failed', { callId: string }>
   | WsMessage<'error', ErrorPayload>
   | WsMessage<'welcome', { connectionId: string }>;
