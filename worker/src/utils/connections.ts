@@ -39,6 +39,11 @@ export function isSamePage(
 }
 
 /** Compares saved state with live connections to find what to keep after a restart. */
+/** True if the page said it can send call audio through the media server. Older pages don't say. */
+export function supportsSfu(url: string): boolean {
+  return new URL(url).searchParams.get('voice') === 'sfu';
+}
+
 /** True when two stored records hold the same fields and values, whatever the key order. */
 export function sameRecord(a: unknown, b: unknown): boolean {
   if (a === undefined || b === undefined) return false;

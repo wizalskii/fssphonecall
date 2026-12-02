@@ -78,8 +78,8 @@ export function useControllerPhone() {
       }
     };
     const onEstablished = (payload: unknown) => {
-      const { id, pilotConnectionId } = payload as Call;
-      if (dispatch({ type: 'established', callId: id })) startAudio(pilotConnectionId, id);
+      const { id, pilotConnectionId, voice: transport } = payload as Call;
+      if (dispatch({ type: 'established', callId: id })) startAudio(pilotConnectionId, id, transport);
       else socketService.send({ type: 'call:hangup', payload: { callId: id } });
     };
     const onEnded = (payload: unknown) => {

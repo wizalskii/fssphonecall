@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ICECandidateData, WebRTCSignal } from '@fssphone/shared';
+import type { ICECandidateData, VoiceDescription, VoiceTransport, WebRTCSignal } from '@fssphone/shared';
 import socketService from '../services/socketService';
 import { VoiceSession } from '../services/voiceSession';
 import { openMicrophone, routeToSavedSpeaker } from '../utils/audioSettings';
@@ -78,8 +78,8 @@ export function useWebRTC({ isInitiator, onConnected, onFailed }: UseWebRTCProps
     }
   }, [cleanup, isInitiator]);
 
-  const startAudio = useCallback((remoteId: string, callId: string) => {
-    void session.current?.start(remoteId, callId);
+  const startAudio = useCallback((remoteId: string, callId: string, transport?: VoiceTransport) => {
+    void session.current?.start(remoteId, callId, transport);
   }, []);
 
   const toggleMute = useCallback(() => {
@@ -116,10 +116,19 @@ export function useWebRTC({ isInitiator, onConnected, onFailed }: UseWebRTCProps
     const onAnswer = (p: unknown) => void session.current?.handleSignal('webrtc:answer', p as WebRTCSignal);
     const onCandidate = (p: unknown) =>
       void session.current?.handleSignal('webrtc:ice-candidate', p as ICECandidateData);
+    const onPublished = (p: unknown) => void session.current?.handleSignal('voice:published', p as VoiceDescription);
+    const onSubscribe = (p: unknown) => void session.current?.handleSignal('voice:subscribe', p as VoiceDescription);
+    const onVoiceFailed = (p: unknown) => session.current?.handleServerFailure((p as { callId: string }).callId);
+    socketService.on('voice:published', onPublished);
+    socketService.on('voice:subscribe', onSubscribe);
+    socketService.on('voice:failed', onVoiceFailed);
     socketService.on('webrtc:offer', onOffer);
     socketService.on('webrtc:answer', onAnswer);
     socketService.on('webrtc:ice-candidate', onCandidate);
     return () => {
+      socketService.off('voice:published', onPublished);
+      socketService.off('voice:subscribe', onSubscribe);
+      socketService.off('voice:failed', onVoiceFailed);
       socketService.off('webrtc:offer', onOffer);
       socketService.off('webrtc:answer', onAnswer);
       socketService.off('webrtc:ice-candidate', onCandidate);

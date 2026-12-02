@@ -79,8 +79,8 @@ export function usePilotCall() {
       if (ref.current.callId !== id) hangUp(id);
     };
     const onEstablished = (payload: unknown) => {
-      const { id, controllerConnectionId } = payload as Call;
-      if (dispatch({ type: 'established', callId: id })) startAudio(controllerConnectionId, id);
+      const { id, controllerConnectionId, voice: transport } = payload as Call;
+      if (dispatch({ type: 'established', callId: id })) startAudio(controllerConnectionId, id, transport);
     };
     const onEnded = (payload: unknown) => {
       const { callId, reason } = payload as { callId: string; reason?: string };

@@ -80,10 +80,11 @@ export default function PrivacyPolicy() {
             <section>
               <h2 className="lcd-text lcd-amber text-base mb-2">6. Voice Communication</h2>
               <p>
-                Voice calls are transmitted peer-to-peer via WebRTC. Audio streams pass directly
-                between participants and are <strong>not recorded, stored, or processed</strong> by
-                our server. The server only relays signaling metadata (connection setup) required
-                to establish the peer-to-peer connection.
+                Voice calls use WebRTC. Call audio is encrypted in transit and travels either
+                through Cloudflare's real-time media network or directly between the two
+                participants, depending on what the call supports. Audio is <strong>not recorded
+                or stored</strong>. Our server only handles the connection setup needed to start
+                the call.
               </p>
             </section>
 
@@ -95,8 +96,9 @@ export default function PrivacyPolicy() {
                   policy governs how they handle your data.
                 </li>
                 <li>
-                  <strong>Google STUN servers</strong> — used for WebRTC NAT traversal. Only your
-                  IP address is visible to these servers as part of the standard ICE protocol.
+                  <strong>Cloudflare Realtime</strong> — carries call audio and helps browsers
+                  connect (STUN, TURN and media relay). Cloudflare sees your IP address and
+                  forwards the encrypted audio; it does not record it for us.
                 </li>
               </ul>
             </section>

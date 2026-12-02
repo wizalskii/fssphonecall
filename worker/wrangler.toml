@@ -19,6 +19,8 @@ REQUIRE_VATSIM_CONNECTION = "false"
 # VATSIM_CLIENT_SECRET
 # VATSIM_REDIRECT_URI
 # JWT_SECRET
+# TURN_KEY_ID, TURN_API_TOKEN        (optional: relay for restrictive networks)
+# REALTIME_APP_ID, REALTIME_APP_SECRET (optional: send call audio through the Realtime SFU)
 #67
 
 [[durable_objects.bindings]]

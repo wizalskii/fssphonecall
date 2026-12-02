@@ -13,6 +13,9 @@ export interface Env {
   CLIENT_URL: string;
   TURN_KEY_ID: string;
   TURN_API_TOKEN: string;
+  /** Cloudflare Realtime SFU app. Optional: without both, calls connect browser to browser. */
+  REALTIME_APP_ID?: string;
+  REALTIME_APP_SECRET?: string;
   REQUIRE_VATSIM_CONNECTION: string;
 }
 
