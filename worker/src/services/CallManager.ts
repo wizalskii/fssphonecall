@@ -1,5 +1,10 @@
 import type { Call, CallInitiation } from '@fssphone/shared';
 
+/** Older controller screens display this field, so it carries the CID and nothing else. */
+function callerLabel(pilotCid: string): string {
+  return `CID ${pilotCid}`;
+}
+
 export class CallManager {
   private calls: Map<string, Call> = new Map();
 
@@ -8,7 +13,7 @@ export class CallManager {
       id: crypto.randomUUID(),
       pilotConnectionId,
       pilotCid,
-      pilotCallsign: data.pilotCallsign,
+      pilotCallsign: callerLabel(pilotCid),
       controllerId: data.controllerId,
       controllerConnectionId,
       status: 'ringing',
@@ -19,7 +24,8 @@ export class CallManager {
   }
 
   restore(call: Call): void {
-    this.calls.set(call.id, call);
+    // Calls saved by older versions hold a callsign typed by the pilot
+    this.calls.set(call.id, { ...call, pilotCallsign: callerLabel(call.pilotCid) });
   }
 
   findById(callId: string): Call | undefined {

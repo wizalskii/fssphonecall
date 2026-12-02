@@ -1,22 +1,13 @@
 import type { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
+import { canControl } from '@fssphone/shared';
 import { useAuth } from '../../context/AuthContext';
 
-interface RatingGateProps {
-  minRating: number;
-  children: ReactNode;
-}
-
 /**
- * Blocks access if the user's VATSIM rating is below the required minimum.
- * Must be placed inside a ProtectedRoute (user is guaranteed non-null).
+ * Sends users rated below S1 back to the home page. This is only for convenience;
+ * the server makes the real check when a controller signs on. Use inside ProtectedRoute.
  */
-export default function RatingGate({ minRating, children }: RatingGateProps) {
+export default function RatingGate({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-
-  if (!user || user.rating < minRating) {
-    return <Navigate to="/" replace />;
-  }
-
-  return <>{children}</>;
+  return canControl(user?.rating) ? <>{children}</> : <Navigate to="/" replace />;
 }

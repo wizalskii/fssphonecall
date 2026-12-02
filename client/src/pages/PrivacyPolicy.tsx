@@ -56,7 +56,12 @@ export default function PrivacyPolicy() {
             <section>
               <h2 className="lcd-text lcd-amber text-base mb-2">4. How We Use Your Data</h2>
               <ul className="list-disc list-inside space-y-1 ml-2">
-                <li>To authenticate you and display your identity to other participants during calls</li>
+                <li>To sign you in and check your controller rating</li>
+                <li>
+                  To share your VATSIM CID, but <strong>not your name</strong>, with other users. When you
+                  call a controller, your CID is their caller ID. If you sign on as a controller, your
+                  CID and position are sent to everyone connected. Pilots' phones only show the position.
+                </li>
                 <li>To associate controller registrations and call records with your VATSIM CID</li>
               </ul>
             </section>

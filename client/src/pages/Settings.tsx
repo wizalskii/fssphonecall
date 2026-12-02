@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 function getSettingSync(key: string): string | null {
   return localStorage.getItem(key);
@@ -14,11 +14,8 @@ function saveSetting(key: string, value: string) {
 
 export default function Settings() {
   const navigate = useNavigate();
-
-  // PTT key binding
-  const [, setPttKey] = useState(() => getSettingSync('pttKey') || 'num0');
-  const [pttLabel, setPttLabel] = useState(() => getSettingSync('pttKeyLabel') || 'Numpad 0');
-  const [listeningForKey, setListeningForKey] = useState(false);
+  const location = useLocation();
+  const returnTo = (location.state as { from?: string } | null)?.from ?? '/';
 
   // Audio devices
   const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
@@ -80,26 +77,6 @@ export default function Settings() {
     }
     loadDevices();
   }, []);
-
-  // PTT key listener
-  useEffect(() => {
-    if (!listeningForKey) return;
-
-    function handleKeyDown(e: KeyboardEvent) {
-      e.preventDefault();
-      e.stopPropagation();
-      const key = e.code;
-      const label = e.key === ' ' ? 'Space' : e.code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Numpad ');
-      setPttKey(key);
-      setPttLabel(label);
-      saveSetting('pttKey', key);
-      saveSetting('pttKeyLabel', label);
-      setListeningForKey(false);
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [listeningForKey]);
 
   // Handle input device change
   const handleInputChange = useCallback((deviceId: string) => {
@@ -234,22 +211,6 @@ export default function Settings() {
             <div className="screw" />
           </div>
 
-          {/* PTT Key Binding */}
-          <div className="mb-5">
-            <div className="panel-label mb-2">Push-to-Talk Key</div>
-            <div className="lcd-display p-3 flex items-center justify-between">
-              <span className="lcd-text lcd-amber text-sm">
-                {listeningForKey ? 'PRESS A KEY...' : pttLabel.toUpperCase()}
-              </span>
-              <button
-                onClick={() => setListeningForKey(!listeningForKey)}
-                className="hw-btn px-3 py-1 text-xs text-gray-400"
-              >
-                {listeningForKey ? 'CANCEL' : 'CHANGE'}
-              </button>
-            </div>
-          </div>
-
           {/* Audio Input */}
           <div className="mb-5">
             <div className="panel-label mb-2">Audio Input</div>
@@ -335,7 +296,7 @@ export default function Settings() {
 
           {/* Back button */}
           <button
-            onClick={() => navigate('/')}
+            onClick={() => navigate(returnTo)}
             className="hw-btn w-full p-3 text-sm text-gray-400 tracking-wider"
           >
             BACK

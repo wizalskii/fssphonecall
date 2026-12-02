@@ -15,6 +15,13 @@ export interface ICECandidateData {
   candidate: { candidate?: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null };
 }
 
+export type ErrorCode = 'busy' | 'unavailable' | 'call_failed' | 'registration_failed';
+
+export interface ErrorPayload {
+  message: string;
+  code?: ErrorCode;
+}
+
 export interface WsMessage<T extends string = string, P = unknown> {
   type: T;
   payload?: P;
@@ -42,5 +49,5 @@ export type ServerMessage =
   | WsMessage<'webrtc:offer', WebRTCSignal>
   | WsMessage<'webrtc:answer', WebRTCSignal>
   | WsMessage<'webrtc:ice-candidate', ICECandidateData>
-  | WsMessage<'error', { message: string }>
+  | WsMessage<'error', ErrorPayload>
   | WsMessage<'welcome', { connectionId: string }>;

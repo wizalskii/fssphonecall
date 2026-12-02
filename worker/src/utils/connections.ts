@@ -1,0 +1,56 @@
+import type { Call, Controller } from '@fssphone/shared';
+
+/**
+ * How long a client can go without pinging before its connection counts as dead.
+ * Clients ping every 25 seconds, but background tabs can slow to about once a minute.
+ */
+export const STALE_AFTER_MS = 150_000;
+
+/** Older clients never ping, so a connection with no pings is never stale. */
+export function isStale(lastPing: Date | null, now: number): boolean {
+  return lastPing !== null && now - lastPing.getTime() > STALE_AFTER_MS;
+}
+
+/**
+ * True if no cleanup is scheduled, or if it's over a minute late. Otherwise, a missed
+ * alarm would look like it was still scheduled, and cleanup would never run again.
+ */
+export function needsAlarm(scheduledFor: number | null, now: number): boolean {
+  return scheduledFor === null || now - scheduledFor > 60_000;
+}
+
+/** Some close codes are only for reporting and throw if sent. Close without a code instead. */
+export function canSendCloseCode(code: number): boolean {
+  return code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code);
+}
+
+/** Reads the page ID a client uses when it reconnects. Older clients don't send one. */
+export function readClientId(url: string): string | undefined {
+  const id = new URL(url).searchParams.get('client');
+  return id && /^[\w-]{8,64}$/.test(id) ? id : undefined;
+}
+
+/** True if both connections come from the same page and the same signed-in user. */
+export function isSamePage(
+  a: { clientId?: string; user: { cid: string } },
+  b: { clientId?: string; user: { cid: string } },
+): boolean {
+  return a.clientId !== undefined && a.clientId === b.clientId && a.user.cid !== '' && a.user.cid === b.user.cid;
+}
+
+/** Compares saved state with live connections to find what to keep after a restart. */
+export function reconcile(controllers: Controller[], calls: Call[], live: Set<string>) {
+  const keptControllers = controllers.filter(c => live.has(c.connectionId));
+  const controllerIds = new Set(keptControllers.map(c => c.id));
+  const isWhole = (call: Call) =>
+    call.status !== 'ended' && live.has(call.pilotConnectionId) &&
+    live.has(call.controllerConnectionId) && controllerIds.has(call.controllerId);
+
+  const keptCalls = calls.filter(isWhole);
+  const onCall = new Set(keptCalls.map(call => call.controllerId));
+  return {
+    controllers: keptControllers.map((c): Controller => ({ ...c, status: onCall.has(c.id) ? 'busy' : 'online' })),
+    calls: keptCalls,
+    brokenCalls: calls.filter(call => !isWhole(call)),
+  };
+}

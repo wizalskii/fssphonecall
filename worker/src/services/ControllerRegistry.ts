@@ -3,22 +3,24 @@ import type { Controller, ControllerRegistration } from '@fssphone/shared';
 export class ControllerRegistry {
   private controllers: Map<string, Controller> = new Map();
 
-  register(connectionId: string, data: ControllerRegistration, cid: string, name: string): Controller {
+  register(connectionId: string, data: ControllerRegistration, cid: string): Controller {
     const controller: Controller = {
       id: crypto.randomUUID(),
       cid,
-      name,
       connectionId,
       callsign: data.callsign,
-      frequency: data.frequency,
       status: 'online',
     };
     this.controllers.set(controller.id, controller);
     return controller;
   }
 
-  restore(controller: Controller): void {
-    this.controllers.set(controller.id, controller);
+  /** Copies only known fields, so names saved by older versions are dropped. */
+  restore(saved: Controller): Controller {
+    const { id, cid, connectionId, callsign, status } = saved;
+    const controller: Controller = { id, cid, connectionId, callsign, status };
+    this.controllers.set(id, controller);
+    return controller;
   }
 
   unregister(controllerId: string): void {

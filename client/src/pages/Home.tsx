@@ -1,4 +1,5 @@
 import { useNavigate, Link } from 'react-router-dom';
+import { canControl } from '@fssphone/shared';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import BetaDisclaimer from '../components/common/BetaDisclaimer';
@@ -50,12 +51,12 @@ export default function Home() {
                 </button>
               </div>
 
-              <div className={`grid ${user.rating > 1 ? 'grid-cols-2' : 'grid-cols-1'} gap-3 mb-4`}>
+              <div className={`grid ${canControl(user.rating) ? 'grid-cols-2' : 'grid-cols-1'} gap-3 mb-4`}>
                 <button onClick={() => navigate('/pilot')} className="hw-btn p-4 text-center">
                   <div className="lcd-text lcd-green text-lg mb-1">PILOT</div>
                   <div className="panel-label" style={{ fontSize: '8px' }}>CALL vFSS CONTROLLERS</div>
                 </button>
-                {user.rating > 1 && (
+                {canControl(user.rating) && (
                   <button onClick={() => navigate('/controller')} className="hw-btn-green hw-btn p-4 text-center">
                     <div className="lcd-text lcd-amber text-lg mb-1">CONTROLLER</div>
                     <div className="panel-label" style={{ fontSize: '8px' }}>ANSWER PILOT CALLS</div>

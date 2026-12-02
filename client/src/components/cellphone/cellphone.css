@@ -1,0 +1,189 @@
+.cell-frame {
+  --cell-bg: #fff;
+  --cell-text: #000;
+  --cell-muted: #6b6b70;
+  --cell-field: #e9e9ec;
+  --cell-line: #d5d5d8;
+  --cell-section: #f4f4f6;
+  --cell-blue: #0068d6;
+  width: min(380px, 100%);
+  height: min(800px, calc(100dvh - 72px));
+  min-height: 540px;
+  box-sizing: border-box;
+  padding: 11px;
+  border-radius: 56px;
+  background: linear-gradient(135deg, #5b5d63, #1b1c1f 18%, #111214 82%, #55575d);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .5), inset 0 0 0 2px #74767c;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+[data-theme="dark"] .cell-frame {
+  --cell-bg: #000;
+  --cell-text: #fff;
+  --cell-muted: #9a9aa1;
+  --cell-field: #1d1d20;
+  --cell-line: #303034;
+  --cell-section: #141416;
+  --cell-blue: #3d9bff;
+}
+.cell-screen {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 45px;
+  background: var(--cell-bg);
+  color: var(--cell-text);
+}
+.cell-screen-dark {
+  color: #fff;
+  background: radial-gradient(circle at 20% 10%, #4a78a8, transparent 55%),
+    radial-gradient(circle at 90% 85%, #7b5487, transparent 55%), #182a45;
+}
+
+.cell-status {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 50px;
+  padding: 0 24px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.cell-camera { width: 88px; height: 25px; border-radius: 20px; background: #000; }
+.cell-status-icons { display: flex; justify-content: flex-end; align-items: center; gap: 5px; }
+.cell-status-icons svg { height: 11px; }
+.cell-status-icons small { font-size: 9px; white-space: nowrap; }
+.cell-alert {
+  margin: 4px 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #fff3cd;
+  color: #4d3900;
+  font-size: 13px;
+  text-align: center;
+}
+.cell-content { flex: 1; min-height: 0; overflow-y: auto; }
+.cell-home-bar { flex: none; height: 30px; display: grid; place-items: center; }
+.cell-home-bar:focus-visible { outline-offset: -4px; }
+.cell-home-bar span { width: 130px; height: 5px; border-radius: 3px; background: currentColor; }
+
+/* Home screen */
+.cell-home { height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+.cell-clock { padding-top: 34px; text-align: center; font-size: 18px; font-weight: 500; }
+.cell-clock time { display: block; font-size: 84px; font-weight: 600; line-height: 1.1; letter-spacing: -2px; }
+.cell-apps {
+  display: flex;
+  justify-content: center;
+  gap: 34px;
+  margin: 14px;
+  padding: 16px;
+  border-radius: 34px;
+  background: rgba(255, 255, 255, .18);
+}
+.cell-apps button { display: grid; justify-items: center; gap: 6px; font-size: 12px; border-radius: 16px; }
+.cell-app-icon { width: 60px; height: 60px; display: grid; place-items: center; border-radius: 15px; }
+.cell-app-icon svg { width: 38px; height: 38px; }
+.cell-app-contacts { background: linear-gradient(#f5f1e8, #d8d0c0); color: #6d6558; }
+.cell-app-settings { background: linear-gradient(#8f949e, #565b65); color: #fff; }
+
+/* Contacts */
+.cell-contacts { padding-bottom: 12px; }
+.cell-contacts h1 { margin: 6px 18px 8px; font-size: 33px; font-weight: 700; letter-spacing: -.5px; }
+.cell-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 16px 12px;
+  padding: 0 10px;
+  border-radius: 11px;
+  background: var(--cell-field);
+  color: var(--cell-muted);
+}
+.cell-search:focus-within { box-shadow: 0 0 0 2px var(--cell-blue); }
+.cell-search svg { width: 18px; flex: none; }
+.cell-search input { width: 100%; min-width: 0; padding: 8px 0; background: none; color: var(--cell-text); font-size: 16px; }
+.phone-page .cell-search input:focus { outline: none; }
+.cell-search input::placeholder { color: var(--cell-muted); }
+.cell-contacts h2 {
+  position: sticky;
+  top: 0;
+  padding: 3px 18px;
+  background: var(--cell-section);
+  color: var(--cell-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.cell-contacts li { margin-left: 18px; border-bottom: 1px solid var(--cell-line); }
+.cell-contacts li:last-child { border-bottom: 0; }
+.cell-contacts li button {
+  width: 100%;
+  padding: 12px 16px 12px 0;
+  text-align: left;
+  font-size: 17px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.cell-contacts li button:focus-visible { outline-offset: -3px; }
+.cell-contacts li button:active { opacity: .5; }
+.cell-empty { padding: 110px 16px; text-align: center; color: var(--cell-muted); font-size: 21px; font-weight: 600; }
+
+/* Contact card */
+.cell-card { padding: 4px 16px 20px; text-align: center; }
+.cell-back { display: flex; align-items: center; color: var(--cell-blue); font-size: 17px; }
+.cell-back svg { width: 26px; margin-left: -8px; }
+.cell-avatar {
+  width: 112px;
+  height: 112px;
+  margin: 30px auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(#a3a9b8, #777d8d);
+  color: #fff;
+  font-size: 46px;
+  font-weight: 500;
+}
+.cell-card h1 { font-size: 27px; font-weight: 600; overflow-wrap: anywhere; }
+.cell-card-call {
+  display: inline-grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 108px;
+  margin-top: 22px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--cell-field);
+  color: var(--cell-blue);
+  font-size: 13px;
+}
+.cell-card-call svg { width: 25px; }
+
+/* Call */
+.cell-call { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 34px 20px 30px; box-sizing: border-box; text-align: center; }
+.cell-call-status { min-height: 27px; font-size: 18px; opacity: .9; font-variant-numeric: tabular-nums; }
+.cell-call h1 { max-width: 100%; margin-top: 4px; font-size: 33px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.cell-enable-audio { margin-top: 26px; padding: 11px 20px; border-radius: 22px; background: #fff; color: #182a45; font-weight: 600; }
+.cell-call-buttons { display: flex; gap: 64px; margin-top: auto; padding-top: 24px; }
+.cell-call-buttons > div { display: grid; justify-items: center; gap: 7px; font-size: 14px; }
+.cell-round { width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .2); }
+.cell-round svg { width: 34px; }
+.cell-round[aria-pressed="true"] { background: #fff; color: #182a45; }
+.cell-round-end { background: #e5342b; }
+.cell-round:disabled { opacity: .4; }
+
+/* On a real phone, fill the screen */
+@media (max-width: 500px) {
+  .phone-page-cell { padding: 0; gap: 0; justify-content: flex-start; }
+  .phone-page-cell .cell-frame {
+    width: 100%;
+    height: calc(100dvh - 34px);
+    min-height: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .phone-page-cell .cell-screen { border-radius: 0; }
+  .phone-page-cell .cell-camera { visibility: hidden; }
+}

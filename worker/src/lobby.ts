@@ -1,16 +1,30 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { VatsimUser, Controller } from '@fssphone/shared';
-import type { ClientMessage, ServerMessage, WebRTCSignal, ICECandidateData } from '@fssphone/shared';
+import type { VatsimUser, Controller, ControllerRegistration, CallInitiation } from '@fssphone/shared';
+import type { ServerMessage, WebRTCSignal, ICECandidateData } from '@fssphone/shared';
 import type { Call } from '@fssphone/shared';
-import { isValidFrequency, normalizeFrequency } from '@fssphone/shared';
+import { canControl } from '@fssphone/shared';
 import { ControllerRegistry } from './services/ControllerRegistry';
 import { CallManager } from './services/CallManager';
+import { checkCallRequest, checkRegistration, parseClientMessage } from './utils/requests';
+import { hasValidIdentity } from './utils/user';
+import { canSendCloseCode, isSamePage, isStale, needsAlarm, readClientId, reconcile } from './utils/connections';
 import type { Env } from './index';
+
+const CLEANUP_INTERVAL_MS = 120_000;
 
 interface ConnectionMeta {
   connectionId: string;
-  user: VatsimUser;
+  /** Stays the same when a page reconnects. Missing for older clients. */
+  clientId?: string;
+  // No name: the lobby never needs it, and everything here could reach other users
+  user: Omit<VatsimUser, 'name'>;
   controllerId?: string;
+}
+
+/** Connections opened by older versions still have a name attached. Don't save it again. */
+function withoutName({ connectionId, clientId, user }: ConnectionMeta): ConnectionMeta {
+  const { cid, rating, ratingShort, ratingLong } = user;
+  return { connectionId, clientId, user: { cid, rating, ratingShort, ratingLong } };
 }
 
 export class LobbyDO extends DurableObject<Env> {
@@ -40,32 +54,53 @@ export class LobbyDO extends DurableObject<Env> {
     const liveConnectionIds = new Set<string>();
     for (const ws of this.ctx.getWebSockets()) {
       const meta = ws.deserializeAttachment() as ConnectionMeta | null;
-      if (meta) liveConnectionIds.add(meta.connectionId);
+      // Connections can stay open through an update, so check them against the current rules.
+      // Anyone removed here reconnects and goes through the login and rating checks again.
+      if (!meta || !hasValidIdentity(meta.user) || (meta.controllerId && !canControl(meta.user.rating))) {
+        this.closeSocket(ws, 4003, 'Not allowed');
+        continue;
+      }
+      liveConnectionIds.add(meta.connectionId);
     }
 
-    // Restore controllers from DO storage, only if their connection is still alive
-    const controllerEntries = await this.ctx.storage.list<Controller>({ prefix: 'ctrl:' });
-    for (const [key, controller] of controllerEntries) {
-      if (liveConnectionIds.has(controller.connectionId)) {
-        this.controllers.restore(controller);
-      } else {
-        // Stale — connection is gone, clean up
-        await this.ctx.storage.delete(key);
-      }
-    }
+    const savedControllers = await this.ctx.storage.list<Controller>({ prefix: 'ctrl:' });
+    const savedCalls = await this.ctx.storage.list<Call>({ prefix: 'call:' });
+    const state = reconcile([...savedControllers.values()], [...savedCalls.values()], liveConnectionIds);
 
-    // Restore calls from DO storage
-    const callEntries = await this.ctx.storage.list<Call>({ prefix: 'call:' });
-    for (const [key, call] of callEntries) {
-      if (call.status !== 'ended') {
-        this.calls.restore(call);
-      } else {
-        await this.ctx.storage.delete(key);
-      }
+    // Save the cleaned copies so older records lose their names and typed callsigns too
+    for (const controller of state.controllers) {
+      savedControllers.delete(`ctrl:${controller.id}`);
+      await this.ctx.storage.put(`ctrl:${controller.id}`, this.controllers.restore(controller));
     }
+    for (const key of savedControllers.keys()) await this.ctx.storage.delete(key);
+
+    for (const call of state.calls) {
+      this.calls.restore(call);
+      await this.ctx.storage.put(`call:${call.id}`, this.calls.findById(call.id)!);
+    }
+    for (const call of state.brokenCalls) {
+      await this.ctx.storage.delete(`call:${call.id}`);
+      // Whoever is still connected needs to know the call is over
+      const ended: ServerMessage = { type: 'call:ended', payload: { callId: call.id, reason: 'Disconnected' } };
+      this.sendTo(call.pilotConnectionId, ended);
+      this.sendTo(call.controllerConnectionId, ended);
+    }
+    if (savedControllers.size > 0 || state.brokenCalls.length > 0) {
+      this.broadcast({ type: 'controllers:list', payload: this.controllers.getAll() });
+    }
+    await this.scheduleCleanup();
   }
 
   async fetch(request: Request): Promise<Response> {
+    const user: ConnectionMeta['user'] = {
+      cid: request.headers.get('X-User-CID') || '',
+      // Number() instead of parseInt(), which would read "5abc" as 5. A missing rating becomes NaN and is refused.
+      rating: Number(request.headers.get('X-User-Rating') || NaN),
+      ratingShort: request.headers.get('X-User-Rating-Short') || '',
+      ratingLong: request.headers.get('X-User-Rating-Long') || '',
+    };
+    if (!hasValidIdentity(user)) return new Response('Invalid user', { status: 401 });
+
     // Enforce single-use WS ticket
     const jti = request.headers.get('X-Ticket-JTI');
     if (jti) {
@@ -75,22 +110,21 @@ export class LobbyDO extends DurableObject<Env> {
       }
       // Mark as used with expiry timestamp, cleaned up by alarm
       await this.ctx.storage.put(`ticket:${jti}`, Date.now() + 120_000);
-      this.ctx.storage.setAlarm(Date.now() + 120_000);
+      await this.scheduleCleanup();
     }
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
 
     const connectionId = crypto.randomUUID();
-    const user: VatsimUser = {
-      cid: request.headers.get('X-User-CID') || '',
-      name: request.headers.get('X-User-Name') || '',
-      rating: parseInt(request.headers.get('X-User-Rating') || '0'),
-      ratingShort: request.headers.get('X-User-Rating-Short') || '',
-      ratingLong: request.headers.get('X-User-Rating-Long') || '',
-    };
+    const meta: ConnectionMeta = { connectionId, clientId: readClientId(request.url), user };
 
-    const meta: ConnectionMeta = { connectionId, user };
+    // The client has given up on its old connection, even if it still looks open here.
+    // Removing it now prevents a ghost controller in Contacts that nobody can answer.
+    for (const old of this.ctx.getWebSockets()) {
+      const oldMeta = old.deserializeAttachment() as ConnectionMeta | null;
+      if (oldMeta && isSamePage(oldMeta, meta)) this.dropConnection(old, 4000, 'Replaced');
+    }
 
     this.ctx.acceptWebSocket(server, [connectionId]);
     server.serializeAttachment(meta);
@@ -107,12 +141,8 @@ export class LobbyDO extends DurableObject<Env> {
     const meta = ws.deserializeAttachment() as ConnectionMeta | null;
     if (!meta) return;
 
-    let msg: ClientMessage;
-    try {
-      msg = JSON.parse(message);
-    } catch {
-      return;
-    }
+    const msg = parseClientMessage(message);
+    if (!msg) return;
 
     switch (msg.type) {
       case 'controller:register':
@@ -144,67 +174,63 @@ export class LobbyDO extends DurableObject<Env> {
   }
 
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
-    const meta = ws.deserializeAttachment() as ConnectionMeta | null;
-    if (meta) {
-      this.handleDisconnect(meta);
-    }
-    const safeCode = (code === 1005 || code === 1006) ? 1000 : code;
-    ws.close(safeCode, reason);
+    this.dropConnection(ws, code, reason);
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
-    const meta = ws.deserializeAttachment() as ConnectionMeta | null;
-    if (meta) {
-      this.handleDisconnect(meta);
-    }
-    ws.close(1011, 'Unexpected error');
+    this.dropConnection(ws, 1011, 'Unexpected error');
   }
 
+  /** The only alarm. It handles both used tickets and dead connections. */
   async alarm(): Promise<void> {
-    // Clean up expired ticket JTIs
     const now = Date.now();
     const tickets = await this.ctx.storage.list<number>({ prefix: 'ticket:' });
-    let remaining = 0;
     for (const [key, expiry] of tickets) {
-      if (expiry <= now) {
-        await this.ctx.storage.delete(key);
-      } else {
-        remaining++;
+      if (expiry <= now) await this.ctx.storage.delete(key);
+    }
+
+    for (const ws of this.ctx.getWebSockets()) {
+      if (isStale(this.ctx.getWebSocketAutoResponseTimestamp(ws), now)) {
+        this.dropConnection(ws, 4001, 'No response');
       }
     }
-    // Reschedule if tickets remain
-    if (remaining > 0) {
-      this.ctx.storage.setAlarm(Date.now() + 120_000);
+    await this.scheduleCleanup();
+  }
+
+  /** Runs only when needed, so an empty lobby can stay asleep. Doesn't delay an alarm that's already set. */
+  private async scheduleCleanup(): Promise<void> {
+    if (!needsAlarm(await this.ctx.storage.getAlarm(), Date.now())) return;
+    const hasTickets = (await this.ctx.storage.list({ prefix: 'ticket:', limit: 1 })).size > 0;
+    if (hasTickets || this.controllers.getAll().length > 0 || this.calls.getActive().length > 0) {
+      await this.ctx.storage.setAlarm(Date.now() + CLEANUP_INTERVAL_MS);
     }
   }
 
   // --- Event handlers ---
 
-  private handleControllerRegister(ws: WebSocket, meta: ConnectionMeta, data: { callsign: string; frequency: string }): void {
-    if (!data.callsign.trim()) {
-      this.sendTo(meta.connectionId, { type: 'error', payload: { message: 'Callsign is required' } });
+  private handleControllerRegister(ws: WebSocket, meta: ConnectionMeta, data: ControllerRegistration): void {
+    const problem = checkRegistration(data, meta.user.rating);
+    if (problem) {
+      this.sendTo(meta.connectionId, { type: 'error', payload: problem });
       return;
     }
-    if (!isValidFrequency(data.frequency)) {
-      this.sendTo(meta.connectionId, { type: 'error', payload: { message: 'Invalid VHF frequency. Must be 118.000-136.975 MHz with valid channel spacing.' } });
-      return;
-    }
-    data.frequency = normalizeFrequency(data.frequency);
 
     // If this connection already has a controller, unregister the old one first
     const existing = this.controllers.findByConnectionId(meta.connectionId);
     if (existing) {
+      this.endControllerCall(existing.id, 'Controller signed off');
       this.controllers.unregister(existing.id);
       this.ctx.storage.delete(`ctrl:${existing.id}`);
     }
 
-    const controller = this.controllers.register(meta.connectionId, data, meta.user.cid, meta.user.name);
+    const controller = this.controllers.register(meta.connectionId, data, meta.user.cid);
 
     // Persist to DO storage for hibernation survival
     this.ctx.storage.put(`ctrl:${controller.id}`, controller);
+    void this.scheduleCleanup();
 
     // Update attachment with controllerId
-    const updatedMeta: ConnectionMeta = { ...meta, controllerId: controller.id };
+    const updatedMeta: ConnectionMeta = { ...withoutName(meta), controllerId: controller.id };
     ws.serializeAttachment(updatedMeta);
 
     this.sendTo(meta.connectionId, { type: 'controller:updated', payload: controller });
@@ -214,10 +240,11 @@ export class LobbyDO extends DurableObject<Env> {
   private handleControllerUnregister(ws: WebSocket, meta: ConnectionMeta): void {
     const controller = this.controllers.findByConnectionId(meta.connectionId);
     if (controller) {
+      this.endControllerCall(controller.id, 'Controller signed off');
       this.controllers.unregister(controller.id);
       this.ctx.storage.delete(`ctrl:${controller.id}`);
 
-      const updatedMeta: ConnectionMeta = { connectionId: meta.connectionId, user: meta.user };
+      const updatedMeta: ConnectionMeta = withoutName(meta);
       ws.serializeAttachment(updatedMeta);
 
       this.broadcast({ type: 'controller:removed', payload: { controllerId: controller.id } });
@@ -225,19 +252,11 @@ export class LobbyDO extends DurableObject<Env> {
     }
   }
 
-  private handleCallInitiate(ws: WebSocket, meta: ConnectionMeta, data: { controllerId: string; pilotCallsign: string }): void {
+  private handleCallInitiate(ws: WebSocket, meta: ConnectionMeta, data: CallInitiation): void {
     const controller = this.controllers.findById(data.controllerId);
-    if (!controller) {
-      this.sendTo(meta.connectionId, { type: 'error', payload: { message: 'Controller not found' } });
-      return;
-    }
-    if (controller.status === 'busy') {
-      this.sendTo(meta.connectionId, { type: 'error', payload: { message: 'Controller is busy' } });
-      return;
-    }
-    const existing = this.calls.findByPilot(meta.connectionId);
-    if (existing) {
-      this.sendTo(meta.connectionId, { type: 'error', payload: { message: 'You already have an active call' } });
+    const problem = checkCallRequest(controller, this.calls.findByPilot(meta.connectionId));
+    if (problem || !controller) {
+      if (problem) this.sendTo(meta.connectionId, { type: 'error', payload: problem });
       return;
     }
 
@@ -256,12 +275,12 @@ export class LobbyDO extends DurableObject<Env> {
   private handleCallAnswer(ws: WebSocket, meta: ConnectionMeta, data: { callId: string }): void {
     const call = this.calls.findById(data.callId);
     if (!call) {
-      this.sendTo(meta.connectionId, { type: 'error', payload: { message: 'Call not found' } });
+      this.sendTo(meta.connectionId, { type: 'error', payload: { code: 'call_failed', message: 'Call not found' } });
       return;
     }
 
     if (call.controllerConnectionId !== meta.connectionId) {
-      this.sendTo(meta.connectionId, { type: 'error', payload: { message: 'Not authorized' } });
+      this.sendTo(meta.connectionId, { type: 'error', payload: { code: 'call_failed', message: 'Not authorized' } });
       return;
     }
     this.calls.updateStatus(data.callId, 'active');
@@ -330,12 +349,7 @@ export class LobbyDO extends DurableObject<Env> {
   private handleDisconnect(meta: ConnectionMeta): void {
     const controller = this.controllers.findByConnectionId(meta.connectionId);
     if (controller) {
-      const call = this.calls.findByController(controller.id);
-      if (call) {
-        this.calls.end(call.id);
-        this.ctx.storage.delete(`call:${call.id}`);
-        this.sendTo(call.pilotConnectionId, { type: 'call:ended', payload: { callId: call.id, reason: 'Controller disconnected' } });
-      }
+      this.endControllerCall(controller.id, 'Controller disconnected');
       this.controllers.unregister(controller.id);
       this.ctx.storage.delete(`ctrl:${controller.id}`);
       this.broadcast({ type: 'controller:removed', payload: { controllerId: controller.id } });
@@ -359,10 +373,21 @@ export class LobbyDO extends DurableObject<Env> {
 
   // --- Helpers ---
 
+  /** Ends a controller's call when they leave, so neither side is left ringing or talking. */
+  private endControllerCall(controllerId: string, reason: string): void {
+    const call = this.calls.findByController(controllerId);
+    if (!call) return;
+    this.calls.end(call.id);
+    this.ctx.storage.delete(`call:${call.id}`);
+    const ended: ServerMessage = { type: 'call:ended', payload: { callId: call.id, reason } };
+    this.sendTo(call.pilotConnectionId, ended);
+    this.sendTo(call.controllerConnectionId, ended);
+  }
+
   private broadcast(msg: ServerMessage): void {
     const data = JSON.stringify(msg);
     for (const ws of this.ctx.getWebSockets()) {
-      ws.send(data);
+      this.trySend(ws, data);
     }
   }
 
@@ -370,7 +395,34 @@ export class LobbyDO extends DurableObject<Env> {
     const sockets = this.ctx.getWebSockets(connectionId);
     const data = JSON.stringify(msg);
     for (const ws of sockets) {
+      this.trySend(ws, data);
+    }
+  }
+
+  /** Sending to a closing connection throws. That mustn't stop other users' updates or cleanup. */
+  private trySend(ws: WebSocket, data: string): void {
+    try {
       ws.send(data);
+    } catch {
+      // Its close event will clean it up
+    }
+  }
+
+  /** Closes a connection and ends its calls and sign-on. Safe to run more than once. */
+  private dropConnection(ws: WebSocket, code: number, reason: string): void {
+    const meta = ws.deserializeAttachment() as ConnectionMeta | null;
+    // Close codes help find the cause of drops. Never log tickets, names or call audio details.
+    console.log(JSON.stringify({ event: 'connection_closed', code, signedOnAsController: Boolean(meta?.controllerId) }));
+    this.closeSocket(ws, code, reason);
+    if (meta) this.handleDisconnect(meta);
+  }
+
+  private closeSocket(ws: WebSocket, code: number, reason: string): void {
+    try {
+      if (canSendCloseCode(code)) ws.close(code, reason);
+      else ws.close();
+    } catch {
+      // Already closed
     }
   }
 }
