@@ -7,7 +7,7 @@ import './home.css';
 
 export default function Home() {
   const navigate = useNavigate();
-  const { user, isLoading, isAdmin, isSigningIn, loginError, login, logout } = useAuth();
+  const { user, isLoading, isAdmin, isController, isSigningIn, loginError, login, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const now = useClock();
 
@@ -51,7 +51,7 @@ export default function Home() {
                       <span>Call Flight Service for a clearance</span>
                     </button>
                   </li>
-                  {canControl(user.rating) && (
+                  {canControl(user.rating) && isController && (
                     <li>
                       <button type="button" className="home-line-desk" onClick={() => navigate('/controller')}>
                         <b>Controller desk</b>
@@ -84,7 +84,6 @@ export default function Home() {
         </div>
 
         <footer className="home-foot">
-          <span>Designed and improved by @miguellini37 and the ZLC (Salt Lake ARTCC) team</span>
           <Link to="/privacy">Privacy Policy</Link>
         </footer>
       </div>

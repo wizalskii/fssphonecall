@@ -10,6 +10,8 @@ interface VatsimStatus {
   frequency: string | null;
   /** The ZLC center sector a pilot is in, or null outside ZLC. */
   sector?: string | null;
+  /** A pilot inside ZLC airspace, or a controller on a ZLC position. */
+  zlc?: boolean;
   requireConnection: boolean;
 }
 

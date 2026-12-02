@@ -28,7 +28,8 @@ export default function ControllerView() {
         onPositionChange={setPosition}
         sectors={sectors}
         onSectorsChange={setSectors}
-        alert={status?.requireConnection && !status.online ? 'Not connected to the VATSIM network' : null}
+        alert={status?.requireConnection && !(status.type === 'controller' && status.zlc)
+          ? 'Connect to VATSIM as a ZLC position to sign on' : null}
       />
       <PageFooter />
     </main>

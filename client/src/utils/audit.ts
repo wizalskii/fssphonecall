@@ -23,6 +23,8 @@ export function describeEntry(entry: AuditEntry): string {
     case 'kicked': return 'Disconnected';
     case 'banned': return 'Banned';
     case 'unbanned': return 'Removed the ban on';
+    case 'allowed': return 'Added to the controller list';
+    case 'disallowed': return 'Removed from the controller list';
   }
 }
 

@@ -135,8 +135,8 @@ export function usePilotCall() {
       dispatch({ type: 'ended', callId, reason });
     };
     const onError = (payload: unknown) => {
-      const { code, retryAfter } = payload as ErrorPayload;
-      dispatch({ type: 'server-error', code, retryAfter });
+      const { code, retryAfter, message } = payload as ErrorPayload;
+      dispatch({ type: 'server-error', code, retryAfter, message });
     };
 
     socketService.on('call:ringing', onRinging);

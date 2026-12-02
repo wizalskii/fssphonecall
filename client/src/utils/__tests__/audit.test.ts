@@ -14,7 +14,7 @@ describe('activity log text', () => {
     expect(describeEntry(entry({ event: 'call', position: 'SLC_44_CTR' }))).toBe('Called SLC_44_CTR');
     expect(describeEntry(entry({ event: 'ended', seconds: 125 }))).toBe('Call ended after 2 min 5 s');
     expect(describeEntry(entry({ event: 'ended' }))).toBe('Call ended');
-    for (const event of ['sign-off', 'kicked', 'callback', 'answered', 'declined', 'banned', 'unbanned'] as const) {
+    for (const event of ['sign-off', 'kicked', 'allowed', 'disallowed', 'callback', 'answered', 'declined', 'banned', 'unbanned'] as const) {
       expect(describeEntry(entry({ event }))).not.toBe('');
     }
   });

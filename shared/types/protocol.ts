@@ -32,7 +32,10 @@ export interface VoiceDescription {
   sdp: SessionDescription;
 }
 
-export type ErrorCode = 'busy' | 'unavailable' | 'call_failed' | 'registration_failed' | 'cooldown';
+export type ErrorCode =
+  | 'busy' | 'unavailable' | 'call_failed' | 'registration_failed' | 'cooldown'
+  /** The pilot isn't connected to VATSIM, or isn't in ZLC airspace. The message says which. */
+  | 'not_eligible';
 
 export interface ErrorPayload {
   message: string;

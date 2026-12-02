@@ -15,6 +15,8 @@ interface AuthContextValue {
   isLoading: boolean;
   /** Can open the admin page. The server checks again on every request. */
   isAdmin: boolean;
+  /** On the controller list, or an admin. The server checks again at sign-on. */
+  isController: boolean;
   /** The server has refused this account. */
   isBlocked: boolean;
   /** The desktop app is waiting for sign-in to finish in the browser. */
@@ -32,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [isLoading, setIsLoading] = useState(!!token);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isController, setIsController] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -41,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null);
     setUser(null);
     setIsAdmin(false);
+    setIsController(false);
     setIsBlocked(false);
   }, []);
 
@@ -71,10 +75,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (!res.ok) throw new Error(`Could not load user (${res.status})`);
-        const data = await res.json() as { user: VatsimUser; admin?: boolean };
+        const data = await res.json() as { user: VatsimUser; admin?: boolean; controller?: boolean };
         if (abort.signal.aborted) return;
         setUser(data.user);
         setIsAdmin(Boolean(data.admin));
+        setIsController(Boolean(data.controller));
         setIsLoading(false);
       } catch {
         // A network or server problem doesn't mean the login is bad, so keep it and try again
@@ -116,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => socketService.onBlocked(() => setIsBlocked(true)), []);
 
   // Called from AuthCallback to store the token
-  const value: AuthContextValue = { user, token, isLoading, isAdmin, isBlocked, isSigningIn, loginError, login, logout };
+  const value: AuthContextValue = { user, token, isLoading, isAdmin, isController, isBlocked, isSigningIn, loginError, login, logout };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

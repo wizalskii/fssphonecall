@@ -117,7 +117,15 @@ export async function handleAuthMe(request: Request, env: Env): Promise<Response
 
   try {
     const user = await verifyToken(authHeader.slice(7), env.JWT_SECRET);
-    return new Response(JSON.stringify({ user, admin: isAdmin(user.cid, env.ADMIN_CIDS) }), {
+    const admin = isAdmin(user.cid, env.ADMIN_CIDS);
+    // Admins can always be controllers. Everyone else must be on the list, which the lobby keeps.
+    let controller = admin;
+    if (!controller) {
+      const lobby = env.LOBBY.get(env.LOBBY.idFromName('lobby'));
+      const listed = await lobby.fetch(`https://lobby/internal/allowed?cid=${encodeURIComponent(user.cid)}`);
+      controller = listed.status === 204;
+    }
+    return new Response(JSON.stringify({ user, admin, controller }), {
       headers: { ...headers, 'Content-Type': 'application/json' },
     });
   } catch {
