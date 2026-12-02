@@ -150,8 +150,9 @@
 .desk-detail-status { color: var(--desk-ui-soft); font-size: 13px; }
 .desk-caller { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 26px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .desk-tag { padding: 1px 6px; border: 1.5px solid var(--desk-amber); border-radius: 2px; color: var(--desk-amber); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.desk-flight { display: grid; gap: 1px; margin: 4px 0 0; font-size: 13px; }
-.desk-flight div { display: grid; grid-template-columns: 64px 1fr; }
+.desk-flight { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; margin: 4px 0 0; font-size: 13px; }
+.desk-flight div { min-width: 0; display: grid; grid-template-columns: 58px 1fr; }
+.desk-flight .desk-flight-wide { grid-column: 1 / -1; }
 .desk-flight dt { color: var(--desk-ui-soft); }
 .desk-flight dd { margin: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .desk-flight-none { color: var(--desk-ui-soft); font-size: 12px; }
