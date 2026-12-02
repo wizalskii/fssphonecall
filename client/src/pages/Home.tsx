@@ -2,95 +2,88 @@ import { useNavigate, Link } from 'react-router-dom';
 import { canControl } from '@fssphone/shared';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { formatDate, formatTime, useClock } from '../hooks/useClock';
+import './home.css';
 
 export default function Home() {
   const navigate = useNavigate();
   const { user, isLoading, isAdmin, login, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const now = useClock();
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" style={{ background: 'var(--console-bg)' }}>
-      <div className="w-full max-w-lg">
-        <div className="panel" style={{ border: '3px solid var(--panel-edge)', borderRadius: '4px', padding: '20px' }}>
-          <div className="flex justify-between items-center mb-4">
-            <div className="screw" />
-            <div className="flex items-center gap-2">
-              <span className="panel-label">vFSS Phone Simulator</span>
-              <button onClick={() => navigate('/settings')} className="hw-btn px-2 py-1 text-xs text-gray-400" title="Settings">
-                {'\u2699'}
-              </button>
-              {isAdmin && (
-                <button onClick={() => navigate('/admin')} className="hw-btn px-2 py-1 text-xs text-gray-400">Admin</button>
-              )}
-              <button onClick={toggleTheme} className="hw-btn px-2 py-1 text-xs text-gray-400" title="Toggle theme">
-                {theme === 'dark' ? '\u2600' : '\u263E'}
-              </button>
-            </div>
-            <div className="screw" />
+    <main className="home-page">
+      <div className="home-unit">
+        <header className="home-brand">
+          <div>
+            <b>vFSS</b>
+            <small>Flight Service</small>
           </div>
+          <nav aria-label="Options">
+            {user && <button type="button" className="home-key" onClick={() => navigate('/settings')}>Settings</button>}
+            {isAdmin && <button type="button" className="home-key" onClick={() => navigate('/admin')}>Admin</button>}
+            <button type="button" className="home-key" onClick={toggleTheme}>{theme === 'dark' ? 'Light' : 'Dark'}</button>
+          </nav>
+        </header>
 
-          <div className="lcd-display p-4 mb-4 text-center">
-            <div className="lcd-text lcd-green text-2xl tracking-widest mb-1">vFSS PHONE</div>
-            <div className="lcd-text lcd-dim text-xs tracking-wider">IFR CLEARANCE DELIVERY — WEBRTC VOICE</div>
-            <div className="lcd-text lcd-dim text-xs mt-2">VATSIM • ZLC ARTCC SALT LAKE CITY</div>
+        <div className="home-screen">
+          <div className="home-screen-top">
+            <span>Salt Lake City ARTCC</span>
+            <time>{formatDate(now, { month: 'short', day: 'numeric' })} {formatTime(now)}</time>
           </div>
 
           {isLoading ? (
-            <div className="lcd-display p-4 text-center">
-              <span className="lcd-text lcd-dim text-sm">LOADING...</span>
+            <div className="home-screen-body">
+              <p className="home-status" role="status">Loading…</p>
             </div>
           ) : user ? (
             <>
-              <div className="lcd-display p-3 mb-4 flex justify-between items-center">
-                <div>
-                  <span className="lcd-text lcd-green text-sm">{user.name.toUpperCase()}</span>
-                  <span className="lcd-text lcd-dim text-xs ml-3">CID {user.cid} • {user.ratingShort}</span>
-                </div>
-                <button onClick={logout} className="hw-btn px-3 py-1 text-xs text-gray-400">
-                  SIGN OUT
-                </button>
+              <div className="home-screen-body">
+                <p className="home-status">Signed in</p>
+                <p className="home-who">
+                  {user.name}
+                  <span>CID {user.cid} · {user.ratingShort}</span>
+                </p>
+                <ul className="home-lines">
+                  <li>
+                    <button type="button" onClick={() => navigate('/pilot')}>
+                      <b>Pilot phone</b>
+                      <span>Call Flight Service for a clearance</span>
+                    </button>
+                  </li>
+                  {canControl(user.rating) && (
+                    <li>
+                      <button type="button" className="home-line-desk" onClick={() => navigate('/controller')}>
+                        <b>Controller desk</b>
+                        <span>Sign on to a position and answer calls</span>
+                      </button>
+                    </li>
+                  )}
+                </ul>
               </div>
-
-              <div className={`grid ${canControl(user.rating) ? 'grid-cols-2' : 'grid-cols-1'} gap-3 mb-4`}>
-                <button onClick={() => navigate('/pilot')} className="hw-btn p-4 text-center">
-                  <div className="lcd-text lcd-green text-lg mb-1">PILOT</div>
-                  <div className="panel-label" style={{ fontSize: '8px' }}>CALL vFSS CONTROLLERS</div>
-                </button>
-                {canControl(user.rating) && (
-                  <button onClick={() => navigate('/controller')} className="hw-btn-green hw-btn p-4 text-center">
-                    <div className="lcd-text lcd-amber text-lg mb-1">CONTROLLER</div>
-                    <div className="panel-label" style={{ fontSize: '8px' }}>ANSWER PILOT CALLS</div>
-                  </button>
-                )}
+              <div className="home-softkeys">
+                <button type="button" onClick={logout}>Sign out</button>
               </div>
             </>
           ) : (
-            <div className="text-center mb-4">
-              <div className="lcd-display p-4 mb-3">
-                <span className="lcd-text lcd-dim text-xs">SIGN IN WITH VATSIM TO BEGIN</span>
+            <>
+              <div className="home-screen-body">
+                <p className="home-status">Not signed in</p>
+                <p className="home-who">Phone calls to Flight Service on VATSIM</p>
+                <p className="home-note">Sign in with your VATSIM account to call for a clearance, or to answer calls as a controller. Nothing to install.</p>
               </div>
-              <button onClick={login} className="hw-btn-green hw-btn w-full p-3 text-sm text-green-200 tracking-wider">
-                SIGN IN WITH VATSIM
-              </button>
-            </div>
+              <div className="home-softkeys">
+                <button type="button" className="home-softkey-go" onClick={login}>Sign in with VATSIM</button>
+              </div>
+            </>
           )}
-
-          <div className="text-center mt-4 pt-3" style={{ borderTop: '1px solid var(--panel-edge)' }}>
-            <span className="panel-label">ZLC ARTCC — SALT LAKE CITY</span>
-            <div className="mt-2" style={{ fontSize: '8px', color: '#555', letterSpacing: '0.05em' }}>
-              DESIGNED AND IMPROVED BY @MIGUELLINI37 AND THE ZLC (SALT LAKE ARTCC) TEAM
-            </div>
-            <div className="mt-2">
-              <Link to="/privacy" className="panel-label" style={{ color: 'var(--lcd-dim)', fontSize: '8px' }}>PRIVACY POLICY</Link>
-            </div>
-          </div>
-
-          <div className="flex justify-between mt-4">
-            <div className="screw" />
-            <div className="screw" />
-          </div>
         </div>
+
+        <footer className="home-foot">
+          <span>Designed and improved by @miguellini37 and the ZLC (Salt Lake ARTCC) team</span>
+          <Link to="/privacy">Privacy Policy</Link>
+        </footer>
       </div>
-    </div>
+    </main>
   );
 }

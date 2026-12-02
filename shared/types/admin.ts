@@ -3,6 +3,9 @@ export const LOG_RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
 
 export const MAX_BAN_REASON_LENGTH = 200;
 
+/** WebSocket close code for a connection an admin ended. The page signs out instead of reconnecting. */
+export const CLOSE_BY_ADMIN = 4004;
+
 export type AuditEvent =
   | 'sign-on'
   | 'sign-off'
@@ -11,6 +14,7 @@ export type AuditEvent =
   | 'answered'
   | 'declined'
   | 'ended'
+  | 'kicked'
   | 'banned'
   | 'unbanned';
 

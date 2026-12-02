@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MAX_BAN_REASON_LENGTH, type AdminSnapshot, type AuditEntry, type Ban } from '@fssphone/shared';
 import { useAuth } from '../context/AuthContext';
+import { formatDate, formatTime } from '../hooks/useClock';
 import { adminApi } from '../services/adminApi';
 import { describeEntry, entryDetails } from '../utils/audit';
 import './admin.css';
@@ -10,9 +11,10 @@ import './admin.css';
 const REFRESH_MS = 15_000;
 const isCid = (value: string) => /^[1-9][0-9]{0,9}$/.test(value);
 const digits = (value: string) => value.replace(/[^0-9]/g, '').slice(0, 10);
-const when = (at: number) => new Date(at).toLocaleString([], {
-  month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
-});
+const when = (at: number) => {
+  const date = new Date(at);
+  return `${formatDate(date, { month: 'short', day: 'numeric' })} ${formatTime(date, true)}`;
+};
 
 export default function Admin() {
   const navigate = useNavigate();
@@ -162,6 +164,11 @@ export default function Admin() {
                           ))}
                         </td>
                         <td className="admin-actions">
+                          <button type="button" className="hw-btn px-2 py-1 text-xs text-gray-400" disabled={busy}
+                            title="Ends their calls and signs this person out. They can sign in again."
+                            onClick={() => token && void change(() => adminApi.disconnect(token, who.cid))}>
+                            Disconnect
+                          </button>
                           {!banned.has(who.cid) && (
                             <button type="button" className="hw-btn hw-btn-red px-2 py-1 text-xs" onClick={() => startBan(who.cid)}>Ban…</button>
                           )}

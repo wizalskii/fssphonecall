@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { VatsimUser, Controller, ControllerRegistration, CallInitiation, Welcome } from '@fssphone/shared';
 import type { ServerMessage, WebRTCSignal, ICECandidateData, VoiceDescription, VoicePublish } from '@fssphone/shared';
 import type { AdminSnapshot, AuditEntry, AuditEvent, Ban, Call } from '@fssphone/shared';
-import { MAX_LINES, canControl } from '@fssphone/shared';
+import { CLOSE_BY_ADMIN, MAX_LINES, canControl } from '@fssphone/shared';
 import { ControllerRegistry } from './services/ControllerRegistry';
 import { CallManager } from './services/CallManager';
 import { RealtimeSfu } from './services/RealtimeSfu';
@@ -725,6 +725,21 @@ export class LobbyDO extends DurableObject<Env> {
         if (meta?.user.cid === ban.cid) this.dropConnection(ws, 4003, 'Not allowed');
       }
       return json({ ban });
+    }
+
+    if (route === 'POST /admin/disconnect') {
+      const { cid } = (await request.json().catch(() => null) ?? {}) as { cid?: unknown };
+      let closed = 0;
+      // Ends their calls and sign-on, and signs the page out. They can sign in again.
+      for (const ws of this.ctx.getWebSockets()) {
+        const meta = ws.deserializeAttachment() as ConnectionMeta | null;
+        if (typeof cid !== 'string' || meta?.user.cid !== cid) continue;
+        this.dropConnection(ws, CLOSE_BY_ADMIN, 'Disconnected');
+        closed++;
+      }
+      if (closed === 0) return json({ error: 'That CID isn\'t connected' }, 404);
+      this.audit('kicked', admin, { other: cid as string });
+      return json({ closed });
     }
 
     if (route === 'DELETE /admin/bans') {

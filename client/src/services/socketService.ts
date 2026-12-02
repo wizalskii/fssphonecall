@@ -1,4 +1,4 @@
-import type { ClientMessage, ServerMessage, Welcome } from '@fssphone/shared';
+import { CLOSE_BY_ADMIN, type ClientMessage, type ServerMessage, type Welcome } from '@fssphone/shared';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
 
@@ -203,6 +203,12 @@ export class WebSocketService {
       if (isOld()) return;
       // The code helps find the cause. Never log the URL, because it contains the ticket.
       console.info(`Phone connection closed (code ${event.code})`);
+      if (event.code === CLOSE_BY_ADMIN) {
+        // An admin ended this session. Reconnecting would undo that, so sign out instead.
+        this.disconnect();
+        this.expiredListeners.forEach(listener => listener());
+        return;
+      }
       this.lost(attempt);
     };
   }

@@ -1,0 +1,113 @@
+.home-page {
+  --home-shell: #2b2d31;
+  --home-shell-hi: #3a3d42;
+  --home-edge: #101113;
+  --home-key: #45484e;
+  --home-key-hi: #5b5f66;
+  --home-ink: #e9ebee;
+  --home-ui: #0b2f4f;
+  --home-ui-bar: #071f36;
+  --home-ui-row: #123f66;
+  --home-ui-line: #2f6fa3;
+  --home-ui-text: #f2f6fa;
+  --home-ui-soft: #b9cfe2;
+  --home-amber: #ffb020;
+  --home-green: #35d06b;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--console-bg);
+  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+}
+[data-theme="light"] .home-page { --home-shell: #34373c; --home-shell-hi: #44484e; }
+
+.home-unit {
+  width: min(640px, 100%);
+  padding: 18px 22px 16px;
+  border-radius: 14px 14px 22px 22px;
+  background: linear-gradient(180deg, var(--home-shell-hi), var(--home-shell) 90px);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -8px 12px rgba(0, 0, 0, .4);
+  color: var(--home-ink);
+}
+
+.home-brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.home-brand b { font-size: 21px; font-weight: 700; letter-spacing: .08em; }
+.home-brand small { margin-left: 10px; color: #a9adb4; font-size: 12px; letter-spacing: .04em; }
+.home-brand nav { display: flex; gap: 8px; }
+.home-key {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--home-edge);
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--home-key-hi), var(--home-key));
+  box-shadow: 0 2px 3px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .16);
+  color: var(--home-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.home-key:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .5); }
+
+.home-screen {
+  border: 10px solid #050607;
+  border-radius: 6px;
+  background: var(--home-ui);
+  color: var(--home-ui-text);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+.home-screen-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 14px;
+  background: var(--home-ui-bar);
+  border-bottom: 1px solid var(--home-ui-line);
+  font-size: 13px;
+  font-weight: 600;
+}
+.home-screen-top time { font-variant-numeric: tabular-nums; }
+.home-screen-body { min-height: 212px; padding: 14px; box-sizing: border-box; }
+.home-status { margin: 0; color: var(--home-ui-soft); font-size: 13px; }
+.home-who { margin: 2px 0 0; font-size: 24px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.home-who span { display: block; margin-top: 2px; color: var(--home-ui-soft); font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.home-note { max-width: 46ch; margin: 10px 0 0; color: var(--home-ui-soft); font-size: 14px; line-height: 1.45; }
+
+.home-lines { display: grid; gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; }
+.home-lines button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 14px;
+  border-left: 4px solid var(--home-green);
+  background: var(--home-ui-row);
+  color: var(--home-ui-text);
+  text-align: left;
+}
+.home-lines button.home-line-desk { border-left-color: var(--home-amber); }
+.home-lines button:hover { background: #18507f; }
+.home-lines button:active { background: #f2f6fa; color: #0b2f4f; }
+.home-lines button:active span { color: #2b4d6b; }
+.home-lines b { font-size: 17px; font-weight: 600; }
+.home-lines span { color: var(--home-ui-soft); font-size: 13px; }
+
+.home-softkeys { display: flex; min-height: 34px; background: var(--home-ui-bar); border-top: 1px solid var(--home-ui-line); }
+.home-softkeys button { min-width: 130px; padding: 0 16px; border-right: 1px solid var(--home-ui-line); color: var(--home-ui-text); font-size: 13px; font-weight: 600; }
+.home-softkeys button:hover { background: var(--home-ui-row); }
+.home-softkeys .home-softkey-go { background: #1c7a41; }
+.home-softkeys .home-softkey-go:hover { background: #239650; }
+
+.home-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin-top: 12px; color: #9a9ea6; font-size: 11px; }
+.home-foot a { color: #c9cdd3; text-decoration: underline; }
+.home-page :is(button, a):focus-visible { outline: 3px solid #4da3ff; outline-offset: 2px; }
+
+@media (max-width: 520px) {
+  .home-unit { padding: 14px 12px 12px; }
+  .home-brand small { display: none; }
+  .home-lines button { grid-template-columns: 1fr; gap: 2px; }
+  .home-softkeys button { flex: 1; min-width: 0; }
+}
