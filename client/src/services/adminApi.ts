@@ -23,6 +23,8 @@ export const adminApi = {
   bans: (token: string) => request<{ bans: Ban[] }>(token, 'bans'),
   ban: (token: string, cid: string, reason: string) =>
     request<{ ban: Ban }>(token, 'bans', { method: 'POST', body: JSON.stringify({ cid, reason }) }),
+  disconnect: (token: string, cid: string) =>
+    request<{ closed: number }>(token, 'disconnect', { method: 'POST', body: JSON.stringify({ cid }) }),
   unban: (token: string, cid: string) =>
     request<{ ok: boolean }>(token, `bans?cid=${encodeURIComponent(cid)}`, { method: 'DELETE' }),
 };

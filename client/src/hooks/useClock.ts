@@ -10,6 +10,15 @@ export function useClock(): Date {
   return now;
 }
 
-export function formatTime(date: Date): string {
-  return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Zulu (UTC) time, such as 01:09Z. Every time in the app is shown this way. */
+export function formatTime(date: Date, seconds = false): string {
+  const time = `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+  return `${time}${seconds ? `:${pad(date.getUTCSeconds())}` : ''}Z`;
+}
+
+/** The Zulu date, so it matches the time beside it. */
+export function formatDate(date: Date, options: Intl.DateTimeFormatOptions): string {
+  return date.toLocaleDateString([], { ...options, timeZone: 'UTC' });
 }

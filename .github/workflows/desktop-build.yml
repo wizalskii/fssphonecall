@@ -36,7 +36,8 @@ jobs:
             echo "version=dev" >> "$GITHUB_OUTPUT"
           fi
 
-      # Tagged builds take their version from the tag. Updater artifacts are
+      # Tagged builds take their version from the tag. A two-part tag such as v1.67
+      # becomes 1.67.0 inside the app, which needs three parts. Updater artifacts are
       # only produced when the signing key, public key and endpoint are all set.
       - name: Write build config
         shell: bash
@@ -50,7 +51,7 @@ jobs:
           node -e '
             const { VERSION, UPDATER_PUBKEY, UPDATER_ENDPOINT, TAURI_SIGNING_PRIVATE_KEY } = process.env;
             const config = {};
-            if (VERSION !== "dev") config.version = VERSION;
+            if (VERSION !== "dev") config.version = VERSION.split(".").length === 2 ? VERSION + ".0" : VERSION;
             if (UPDATER_PUBKEY && UPDATER_ENDPOINT && TAURI_SIGNING_PRIVATE_KEY) {
               config.bundle = { createUpdaterArtifacts: true };
               config.plugins = { updater: { pubkey: UPDATER_PUBKEY, endpoints: [UPDATER_ENDPOINT] } };
@@ -161,4 +162,5 @@ jobs:
           done
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The account is the one in worker/wrangler.toml unless a secret overrides it
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || 'e4dbf5d535fc83344f8f12af566d9992' }}

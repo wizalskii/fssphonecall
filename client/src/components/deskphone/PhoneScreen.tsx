@@ -1,5 +1,5 @@
 import { MAX_CALLSIGN_LENGTH, MAX_LINES } from '@fssphone/shared';
-import { formatTime } from '../../hooks/useClock';
+import { formatDate, formatTime } from '../../hooks/useClock';
 import { useCallerInfo } from '../../hooks/useCallerInfo';
 import { selectedLine, type DeskLine, type DeskState } from '../../utils/callState';
 
@@ -92,7 +92,7 @@ export default function PhoneScreen({
       <div className="desk-screen-top">
         <span>{phase === 'offline' ? 'vFSS' : state.position}</span>
         <time>
-          {now.toLocaleDateString([], { month: 'short', day: 'numeric' })} {formatTime(now)}
+          {formatDate(now, { month: 'short', day: 'numeric' })} {formatTime(now)}
         </time>
       </div>
       {alert && <div className="desk-screen-alert" role="alert">{alert}</div>}
@@ -145,7 +145,7 @@ export default function PhoneScreen({
               <div className="desk-detail-status" role="status">{idleStatus}</div>
               {phase === 'ready' && (
                 <div className="desk-idle-date">
-                  {now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
+                  {formatDate(now, { weekday: 'long', month: 'long', day: 'numeric' })}
                 </div>
               )}
               {phase === 'ready' && working && (

@@ -20,6 +20,7 @@ export function describeEntry(entry: AuditEntry): string {
     case 'answered': return 'Answered';
     case 'declined': return 'Declined the call';
     case 'ended': return entry.seconds === undefined ? 'Call ended' : `Call ended after ${formatDuration(entry.seconds)}`;
+    case 'kicked': return 'Disconnected';
     case 'banned': return 'Banned';
     case 'unbanned': return 'Removed the ban on';
   }
