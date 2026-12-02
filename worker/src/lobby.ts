@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { VatsimUser, Controller, ControllerRegistration, CallInitiation, Welcome } from '@fssphone/shared';
 import type { ServerMessage, WebRTCSignal, ICECandidateData, VoiceDescription, VoicePublish } from '@fssphone/shared';
-import type { AdminSnapshot, AuditEntry, AuditEvent, Ban, Call } from '@fssphone/shared';
+import type { AdminSnapshot, AllowedController, AuditEntry, AuditEvent, Ban, Call } from '@fssphone/shared';
 import { CLOSE_BY_ADMIN, MAX_LINES, canControl } from '@fssphone/shared';
 import { ControllerRegistry } from './services/ControllerRegistry';
 import { CallManager } from './services/CallManager';
@@ -13,7 +13,9 @@ import {
   parseClientMessage,
 } from './utils/requests';
 import { hasValidIdentity } from './utils/user';
-import { BAN_PREFIX, LOG_PREFIX, checkBan, involves, logKey, oldestLogKey, parseAdminCids } from './utils/admin';
+import { ALLOW_PREFIX, BAN_PREFIX, LOG_PREFIX, checkBan, involves, logKey, oldestLogKey, parseAdminCids } from './utils/admin';
+import { checkPilot, loadFeed, zlcPositionOf } from './services/vatsimFeed';
+import { isCid } from './utils/requests';
 import { canSendCloseCode, isSamePage, isStale, needsAlarm, readClientId, reconcile, sameRecord, supportsSfu } from './utils/connections';
 import type { Env } from './index';
 
@@ -150,6 +152,19 @@ export class LobbyDO extends DurableObject<Env> {
       return new Response(null, { status: banned ? 204 : 404 });
     }
 
+    if (url.pathname === '/internal/allowed') {
+      const listed = await this.ctx.storage.get(ALLOW_PREFIX + (url.searchParams.get('cid') ?? ''));
+      return new Response(null, { status: listed ? 204 : 404 });
+    }
+    if (url.pathname === '/internal/use-once') {
+      // Marks a one-time code as used. The alarm deletes the record after the code has expired.
+      const key = `ticket:${url.searchParams.get('id') ?? ''}`;
+      if (await this.ctx.storage.get<number>(key)) return new Response(null, { status: 409 });
+      await this.ctx.storage.put(key, Date.now() + 120_000);
+      await this.scheduleCleanup();
+      return new Response(null, { status: 204 });
+    }
+
     const user: ConnectionMeta['user'] = {
       cid: request.headers.get('X-User-CID') || '',
       // Number() instead of parseInt(), which would read "5abc" as 5. A missing rating becomes NaN and is refused.
@@ -208,7 +223,7 @@ export class LobbyDO extends DurableObject<Env> {
 
     switch (msg.type) {
       case 'controller:register':
-        this.handleControllerRegister(ws, meta, msg.payload!);
+        await this.handleControllerRegister(ws, meta, msg.payload!);
         break;
       case 'controller:unregister':
         this.handleControllerUnregister(ws, meta);
@@ -297,12 +312,24 @@ export class LobbyDO extends DurableObject<Env> {
 
   // --- Event handlers ---
 
-  private handleControllerRegister(ws: WebSocket, meta: ConnectionMeta, data: ControllerRegistration): void {
+  private async handleControllerRegister(ws: WebSocket, meta: ConnectionMeta, data: ControllerRegistration): Promise<void> {
+    const refuse = (message: string) =>
+      this.sendTo(meta.connectionId, { type: 'error', payload: { code: 'registration_failed', message } });
     const problem = checkRegistration(data, meta.user.rating);
     if (problem) {
       this.sendTo(meta.connectionId, { type: 'error', payload: problem });
       return;
     }
+    if (!(await this.mayControl(meta.user.cid))) return refuse('You aren\'t on the controller list. Ask ZLC staff to add you.');
+    if (this.requiresVatsim) {
+      const feed = await loadFeed();
+      // If VATSIM's feed can't be reached, nobody is turned away for it
+      if (feed && !zlcPositionOf(feed, this.callerIdOf(meta).cid)) {
+        return refuse('Connect to VATSIM as a ZLC position first');
+      }
+    }
+    // The page may have gone away while those checks ran
+    if (!this.metaOf(meta.connectionId)) return;
 
     // If this connection already has a controller, unregister the old one first
     const existing = this.controllers.findByConnectionId(meta.connectionId);
@@ -352,6 +379,21 @@ export class LobbyDO extends DurableObject<Env> {
     const coolKey = `cool:${meta.user.cid}`;
     const now = Date.now();
     const wait = cooldownLeft(await this.ctx.storage.get<number>(coolKey), now);
+
+    if (this.requiresVatsim) {
+      const feed = await loadFeed();
+      const check = feed ? checkPilot(feed, this.callerIdOf(meta).cid) : 'ok';
+      if (check !== 'ok') {
+        this.sendTo(meta.connectionId, {
+          type: 'error',
+          payload: {
+            code: 'not_eligible',
+            message: check === 'offline' ? 'Connect to VATSIM as a pilot first' : 'You need to be in ZLC airspace to call',
+          },
+        });
+        return;
+      }
+    }
 
     // Everything below runs without waiting, so the checks can't go stale
     const controller = this.controllers.findById(data.controllerId);
@@ -727,6 +769,36 @@ export class LobbyDO extends DurableObject<Env> {
       return json({ ban });
     }
 
+    if (route === 'GET /admin/controllers') {
+      const allowed = await this.ctx.storage.list<AllowedController>({ prefix: ALLOW_PREFIX });
+      return json({ controllers: [...allowed.values()].sort((a, b) => b.at - a.at), admins: [...admins].sort() });
+    }
+
+    if (route === 'POST /admin/controllers') {
+      const { cid } = (await request.json().catch(() => null) ?? {}) as { cid?: unknown };
+      if (!isCid(cid)) return json({ error: 'Enter a valid CID' }, 400);
+      if (admins.has(cid)) return json({ error: 'Admins can already sign on as controllers' }, 400);
+      if (!(await this.ctx.storage.get(ALLOW_PREFIX + cid))) {
+        const entry: AllowedController = { cid, by: admin, at: Date.now() };
+        await this.ctx.storage.put(ALLOW_PREFIX + cid, entry);
+        this.audit('allowed', admin, { other: cid });
+      }
+      return json({ ok: true });
+    }
+
+    if (route === 'DELETE /admin/controllers') {
+      const cid = url.searchParams.get('cid') ?? '';
+      if (await this.ctx.storage.delete(ALLOW_PREFIX + cid)) {
+        this.audit('disallowed', admin, { other: cid });
+        // Signs them off if they're on a position now. Their page reconnects, and signing on again is refused.
+        for (const ws of this.ctx.getWebSockets()) {
+          const meta = ws.deserializeAttachment() as ConnectionMeta | null;
+          if (meta?.user.cid === cid && meta.controllerId) this.dropConnection(ws, 4000, 'Removed');
+        }
+      }
+      return json({ ok: true });
+    }
+
     if (route === 'POST /admin/disconnect') {
       const { cid } = (await request.json().catch(() => null) ?? {}) as { cid?: unknown };
       let closed = 0;
@@ -749,6 +821,16 @@ export class LobbyDO extends DurableObject<Env> {
     }
 
     return json({ error: 'Not found' }, 404);
+  }
+
+  private get requiresVatsim(): boolean {
+    return this.env.REQUIRE_VATSIM_CONNECTION === 'true';
+  }
+
+  /** Admins can always sign on as a controller. Everyone else must be on the list. */
+  private async mayControl(cid: string): Promise<boolean> {
+    if (parseAdminCids(this.env.ADMIN_CIDS).has(cid)) return true;
+    return Boolean(await this.ctx.storage.get(ALLOW_PREFIX + cid));
   }
 
   private get allowsTestCallerId(): boolean {

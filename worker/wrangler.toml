@@ -12,11 +12,17 @@ invocation_logs = true
 [vars]
 VATSIM_AUTH_URL = "https://auth.vatsim.net"
 CLIENT_URL = "https://client.virtualfssphone.cc"
-REQUIRE_VATSIM_CONNECTION = "false"
+# "true" checks the VATSIM data feed: pilots must be flying in ZLC airspace to call, and
+# controllers must be connected as a ZLC position to sign on. "false" skips both checks.
+REQUIRE_VATSIM_CONNECTION = "true"
 # Test setting: lets a signed-in user choose the caller ID that controllers see. Set to "false" for real operations.
 ALLOW_TEST_CALLER_ID = "true"
 # CIDs that can open the admin page: activity log and bans.
 ADMIN_CIDS = "1282889,1449712"
+
+# Desktop app copies older than this must update before they can be used, for example "1.68".
+# Leave empty to allow every version. Newer versions are still offered as optional updates.
+DESKTOP_MIN_VERSION = ""
 
 # Secrets (set via `wrangler secret put`):
 # VATSIM_CLIENT_ID
@@ -26,6 +32,11 @@ ADMIN_CIDS = "1282889,1449712"
 # TURN_KEY_ID, TURN_API_TOKEN        (optional: relay for restrictive networks)
 # REALTIME_APP_ID, REALTIME_APP_SECRET (optional: send call audio through the Realtime SFU)
 #67
+
+# Desktop installers and the update manifest, published by the desktop workflow
+[[r2_buckets]]
+binding = "RELEASES"
+bucket_name = "vfss-releases"
 
 [[durable_objects.bindings]]
 name = "LOBBY"

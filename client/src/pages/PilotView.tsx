@@ -41,7 +41,9 @@ export default function PilotView() {
         connected={isConnected}
         darkScreen={onCallScreen || app === 'home'}
         onHome={onCallScreen ? undefined : goHome}
-        alert={status?.requireConnection && !status.online ? 'Not connected to the VATSIM network' : null}
+        alert={!status?.requireConnection ? null
+          : status.type !== 'pilot' ? 'Connect to VATSIM as a pilot to call'
+          : status.zlc === false ? 'Calls only work inside ZLC airspace' : null}
       >
         {onCallScreen ? (
           <CallScreen

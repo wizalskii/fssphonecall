@@ -16,6 +16,8 @@ export type AuditEvent =
   | 'ended'
   | 'kicked'
   | 'banned'
+  | 'allowed'
+  | 'disallowed'
   | 'unbanned';
 
 /** One thing somebody did. Users are identified by CID only; names are never recorded. */
@@ -43,6 +45,14 @@ export interface Ban {
   by: string;
   at: number;
   reason: string;
+}
+
+/** Someone an admin has allowed to sign on as a controller. */
+export interface AllowedController {
+  cid: string;
+  /** The admin who added them. */
+  by: string;
+  at: number;
 }
 
 /** Who is connected right now. */

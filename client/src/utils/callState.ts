@@ -35,7 +35,7 @@ export type PilotAction =
   | { type: 'held'; callId: string }
   | { type: 'resumed'; callId: string }
   | { type: 'ended'; callId: string; reason?: string }
-  | { type: 'server-error'; code?: ErrorCode; retryAfter?: number }
+  | { type: 'server-error'; code?: ErrorCode; retryAfter?: number; message?: string }
   | { type: 'hangup' }
   | { type: 'fail'; text: string }
   | { type: 'disconnected' }
@@ -108,6 +108,7 @@ export function pilotReducer(state: PilotState, action: PilotAction): PilotState
       if (action.code === 'cooldown') {
         return end(action.retryAfter ? `Try again in ${action.retryAfter} s` : 'Try again shortly');
       }
+      if (action.code === 'not_eligible') return end(action.message || 'Call Failed');
       return end(action.code === 'unavailable' ? 'Unavailable' : 'Call Failed');
 
     case 'hangup':

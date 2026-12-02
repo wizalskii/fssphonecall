@@ -7,7 +7,7 @@ import './home.css';
 
 export default function Home() {
   const navigate = useNavigate();
-  const { user, isLoading, isAdmin, login, logout } = useAuth();
+  const { user, isLoading, isAdmin, isController, isSigningIn, loginError, login, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const now = useClock();
 
@@ -51,7 +51,7 @@ export default function Home() {
                       <span>Call Flight Service for a clearance</span>
                     </button>
                   </li>
-                  {canControl(user.rating) && (
+                  {canControl(user.rating) && isController && (
                     <li>
                       <button type="button" className="home-line-desk" onClick={() => navigate('/controller')}>
                         <b>Controller desk</b>
@@ -68,19 +68,22 @@ export default function Home() {
           ) : (
             <>
               <div className="home-screen-body">
-                <p className="home-status">Not signed in</p>
+                <p className="home-status" role="status">
+                  {isSigningIn ? 'Finish signing in in your browser…' : loginError ?? 'Not signed in'}
+                </p>
                 <p className="home-who">Phone calls to Flight Service on VATSIM</p>
                 <p className="home-note">Sign in with your VATSIM account to call for a clearance, or to answer calls as a controller. Nothing to install.</p>
               </div>
               <div className="home-softkeys">
-                <button type="button" className="home-softkey-go" onClick={login}>Sign in with VATSIM</button>
+                <button type="button" className="home-softkey-go" onClick={login} disabled={isSigningIn}>
+                  {isSigningIn ? 'Waiting for browser' : 'Sign in with VATSIM'}
+                </button>
               </div>
             </>
           )}
         </div>
 
         <footer className="home-foot">
-          <span>Designed and improved by @miguellini37 and the ZLC (Salt Lake ARTCC) team</span>
           <Link to="/privacy">Privacy Policy</Link>
         </footer>
       </div>

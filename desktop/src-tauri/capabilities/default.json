@@ -10,6 +10,8 @@
     "core:app:allow-version",
     "allow-get-settings",
     "allow-set-setting",
-    "allow-check-for-updates"
+    "allow-check-for-updates",
+    "allow-browser-login",
+    "allow-install-update"
   ]
 }

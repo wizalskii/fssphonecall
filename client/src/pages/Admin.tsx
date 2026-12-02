@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MAX_BAN_REASON_LENGTH, type AdminSnapshot, type AuditEntry, type Ban } from '@fssphone/shared';
+import {
+  MAX_BAN_REASON_LENGTH, type AdminSnapshot, type AllowedController, type AuditEntry, type Ban,
+} from '@fssphone/shared';
 import { useAuth } from '../context/AuthContext';
 import { formatDate, formatTime } from '../hooks/useClock';
 import { adminApi } from '../services/adminApi';
@@ -24,6 +26,9 @@ export default function Admin() {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [more, setMore] = useState(false);
   const [bans, setBans] = useState<Ban[]>([]);
+  const [allowed, setAllowed] = useState<AllowedController[]>([]);
+  const [admins, setAdmins] = useState<string[]>([]);
+  const [allowCid, setAllowCid] = useState('');
   const [filter, setFilter] = useState('');
   const [banCid, setBanCid] = useState('');
   const [reason, setReason] = useState('');
@@ -38,13 +43,16 @@ export default function Admin() {
   const refresh = useCallback(async () => {
     if (!token || !isAdmin) return;
     try {
-      const [now, banList, log] = await Promise.all([
+      const [now, banList, controllerList, log] = await Promise.all([
         adminApi.now(token),
         adminApi.bans(token),
+        adminApi.controllers(token),
         olderLoaded.current ? null : adminApi.log(token, { cid: appliedFilter }),
       ]);
       setSnapshot(now);
       setBans(banList.bans);
+      setAllowed(controllerList.controllers);
+      setAdmins(controllerList.admins);
       if (log) {
         setEntries(log.entries);
         setMore(log.more);
@@ -95,6 +103,15 @@ export default function Admin() {
       await adminApi.ban(token, banCid, reason);
       setBanCid('');
       setReason('');
+    });
+  };
+
+  const submitAllow = (event: FormEvent) => {
+    event.preventDefault();
+    if (!token || !isCid(allowCid)) return;
+    void change(async () => {
+      await adminApi.allow(token, allowCid);
+      setAllowCid('');
     });
   };
 
@@ -179,6 +196,49 @@ export default function Admin() {
                 </tbody>
               </table>
             )}
+          </div>
+        </section>
+
+        <section aria-labelledby="admin-controllers">
+          <h2 id="admin-controllers" className="panel-label">Controller list</h2>
+          <p className="admin-note">
+            Only these CIDs and admins can sign on as a controller. They also need an S1 rating or higher. Pilots don't need to be listed.
+          </p>
+          <form className="admin-ban-form" onSubmit={submitAllow}>
+            <label>
+              <span className="panel-label">CID</span>
+              <input className="panel-input px-3 py-2 text-sm" value={allowCid} inputMode="numeric" autoComplete="off"
+                onChange={e => setAllowCid(digits(e.target.value))} />
+            </label>
+            <button type="submit" className="hw-btn hw-btn-green px-4 py-2 text-xs" disabled={busy || !isCid(allowCid)}>Add controller</button>
+          </form>
+          <div className="lcd-display admin-table-wrap">
+            <table className="admin-table">
+              <thead><tr><th>CID</th><th>Added</th><th>By</th><th /></tr></thead>
+              <tbody>
+                {admins.map(cid => (
+                  <tr key={`admin-${cid}`}>
+                    <td>{cidCell(cid)}</td>
+                    <td>Admin</td>
+                    <td />
+                    <td />
+                  </tr>
+                ))}
+                {allowed.map(each => (
+                  <tr key={each.cid}>
+                    <td>{cidCell(each.cid)}</td>
+                    <td>{when(each.at)}</td>
+                    <td>{each.by}</td>
+                    <td className="admin-actions">
+                      <button type="button" className="hw-btn px-2 py-1 text-xs text-gray-400" disabled={busy}
+                        onClick={() => token && void change(() => adminApi.disallow(token, each.cid))}>
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
 

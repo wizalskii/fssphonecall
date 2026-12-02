@@ -3,6 +3,8 @@ import { isCid } from './requests';
 
 export const LOG_PREFIX = 'log:';
 export const BAN_PREFIX = 'ban:';
+/** CIDs an admin has allowed to sign on as a controller. */
+export const ALLOW_PREFIX = 'allow:';
 
 /** The CIDs in a comma-separated setting such as "1234567, 7654321". */
 export function parseAdminCids(setting: string | undefined): Set<string> {
