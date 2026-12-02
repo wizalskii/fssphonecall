@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Call, Controller } from '@fssphone/shared';
-import { checkCallRequest, checkRegistration, parseClientMessage } from '../requests';
+import { MAX_CALLSIGN_LENGTH, checkCallRequest, checkRegistration, cleanCallsign, parseClientMessage } from '../requests';
 
 const controller: Controller = { id: 'c', cid: '1', callsign: 'SEA_RAD', connectionId: 'x', status: 'online' };
 const call: Call = {
@@ -78,5 +78,31 @@ describe('parseClientMessage', () => {
     '{"type":"webrtc:ice-candidate","payload":{"callId":"a","from":"x","candidate":{}}}',
   ])('ignores %s', (text) => {
     expect(parseClientMessage(text)).toBeNull();
+  });
+});
+
+describe('callsign limits', () => {
+  it('trims the callsign', () => {
+    expect(cleanCallsign('  Seattle Radio  ')).toBe('Seattle Radio');
+  });
+
+  it('accepts a callsign at the limit', () => {
+    const callsign = 'A'.repeat(MAX_CALLSIGN_LENGTH);
+    expect(cleanCallsign(callsign)).toBe(callsign);
+    expect(checkRegistration({ callsign }, 2)).toBeNull();
+  });
+
+  it('refuses a callsign over the limit', () => {
+    const callsign = 'A'.repeat(MAX_CALLSIGN_LENGTH + 1);
+    expect(cleanCallsign(callsign)).toBeNull();
+    expect(checkRegistration({ callsign }, 2)?.code).toBe('registration_failed');
+  });
+
+  it.each(['Seattle\nRadio', 'Seattle\u0000Radio', 'Seattle\u007fRadio'])('refuses control characters in %j', (callsign) => {
+    expect(checkRegistration({ callsign }, 2)?.code).toBe('registration_failed');
+  });
+
+  it.each([undefined, null, 5, '', '   '])('cleans %j to null', (value) => {
+    expect(cleanCallsign(value)).toBeNull();
   });
 });

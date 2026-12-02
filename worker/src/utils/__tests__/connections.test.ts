@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Call, Controller } from '@fssphone/shared';
-import { STALE_AFTER_MS, canSendCloseCode, isSamePage, isStale, needsAlarm, readClientId, reconcile } from '../connections';
+import { STALE_AFTER_MS, canSendCloseCode, isSamePage, isStale, needsAlarm, readClientId, reconcile, sameRecord } from '../connections';
 
 const controller = (id: string, status: Controller['status'] = 'busy'): Controller =>
   ({ id, cid: '1', callsign: id, connectionId: `conn-${id}`, status });
@@ -79,5 +79,25 @@ describe('reconcile', () => {
 
   it('frees a controller who is marked busy without a call', () => {
     expect(reconcile([controller('a')], [], new Set(['conn-a'])).controllers[0].status).toBe('online');
+  });
+});
+
+describe('sameRecord', () => {
+  const saved = { id: 'c', cid: '1', connectionId: 'x', callsign: 'SEA_RAD', status: 'online' };
+
+  it('matches records with the same fields in a different order', () => {
+    expect(sameRecord(saved, { status: 'online', callsign: 'SEA_RAD', connectionId: 'x', cid: '1', id: 'c' })).toBe(true);
+  });
+
+  it('sees a changed value', () => {
+    expect(sameRecord(saved, { ...saved, status: 'busy' })).toBe(false);
+  });
+
+  it('sees a field that should be dropped', () => {
+    expect(sameRecord({ ...saved, name: 'Someone' }, saved)).toBe(false);
+  });
+
+  it('treats a missing record as different', () => {
+    expect(sameRecord(undefined, saved)).toBe(false);
   });
 });
