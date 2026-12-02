@@ -11,6 +11,7 @@
     "allow-get-settings",
     "allow-set-setting",
     "allow-check-for-updates",
-    "allow-browser-login"
+    "allow-browser-login",
+    "allow-install-update"
   ]
 }

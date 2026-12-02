@@ -75,6 +75,22 @@ async fn check_for_updates(app: AppHandle) -> Option<String> {
         .map(|update| update.version)
 }
 
+/// Downloads the newer version, checks its signature against the key built into this
+/// copy, installs it and restarts. Returns `false` when there is nothing newer.
+/// On Windows the installer takes over and reopens the app, so this never returns there.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<bool, String> {
+    let updater = app.updater().map_err(|_| "Updates unavailable")?;
+    let Some(update) = updater.check().await.map_err(|_| "Could not check for updates")? else {
+        return Ok(false);
+    };
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|_| "The update could not be installed")?;
+    app.restart()
+}
+
 /// How long the app waits for the browser to finish signing in.
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 const LOGIN_PAGE_STYLE: &str = "body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0f12;color:#e9ebee;font:16px 'Segoe UI',Arial,sans-serif}main{max-width:420px;padding:28px 32px;border-left:4px solid #35d06b;background:#2b2d31}h1{margin:0 0 8px;font-size:22px}p{margin:0;color:#b9cfe2}";
@@ -211,6 +227,7 @@ pub fn run() {
             get_settings,
             set_setting,
             check_for_updates,
+            install_update,
             browser_login
         ])
         .setup(|app| {

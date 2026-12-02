@@ -3,6 +3,8 @@ import { handleCors, corsHeaders } from './utils/cors';
 import { verifyToken, signWsTicket, verifyWsTicket } from './utils/jwt';
 import { sectorAt } from './utils/sectors';
 import { isAdmin } from './utils/admin';
+import { isZlcPosition } from '@fssphone/shared';
+import { MANIFEST_FILE, describeRelease, isReleaseFile } from './utils/desktopRelease';
 export { LobbyDO } from './lobby';
 
 export interface Env {
@@ -23,6 +25,10 @@ export interface Env {
   ALLOW_TEST_CALLER_ID?: string;
   /** Comma-separated CIDs that can see the activity log and manage bans. */
   ADMIN_CIDS?: string;
+  /** Desktop installers and the update manifest, published by the release workflow. */
+  RELEASES?: R2Bucket;
+  /** Desktop copies older than this must update before they can be used. Empty allows every version. */
+  DESKTOP_MIN_VERSION?: string;
 }
 
 export default {
@@ -48,6 +54,30 @@ export default {
     }
 
     // Health check
+    // Desktop app updates. Public: the app's updater and the installer links have no login.
+    if (url.pathname === '/desktop/version') {
+      const manifest = await env.RELEASES?.get(MANIFEST_FILE).then(found => found?.json()).catch(() => null);
+      const release = describeRelease(manifest, env.DESKTOP_MIN_VERSION, url.searchParams.get('current'), `${url.origin}/desktop`);
+      return new Response(JSON.stringify(release), {
+        headers: { ...corsHeaders(env.CLIENT_URL), 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      });
+    }
+    if (url.pathname.startsWith('/desktop/')) {
+      const name = url.pathname.slice('/desktop/'.length);
+      const file = request.method === 'GET' && isReleaseFile(name) ? await env.RELEASES?.get(name) : null;
+      if (!file) return new Response('Not found', { status: 404 });
+      const manifest = name === MANIFEST_FILE;
+      return new Response(file.body, {
+        headers: {
+          'Content-Type': manifest ? 'application/json' : 'application/octet-stream',
+          'Content-Length': String(file.size),
+          // A version's files never change. The manifest changes with every release.
+          'Cache-Control': manifest ? 'no-store' : 'public, max-age=86400, immutable',
+          ...(manifest ? {} : { 'Content-Disposition': `attachment; filename="${name}"` }),
+        },
+      });
+    }
+
     if (url.pathname === '/health') {
       return new Response(JSON.stringify({ status: 'ok' }), {
         headers: { ...corsHeaders(env.CLIENT_URL), 'Content-Type': 'application/json' },
@@ -211,6 +241,7 @@ export default {
             departure: pilot.flight_plan?.departure || null,
             arrival: pilot.flight_plan?.arrival || null,
             sector: sectorAt(pilot.latitude, pilot.longitude, pilot.altitude),
+            zlc: sectorAt(pilot.latitude, pilot.longitude, pilot.altitude) !== null,
             requireConnection: env.REQUIRE_VATSIM_CONNECTION === 'true',
           }), {
             headers: { ...corsHeaders(env.CLIENT_URL), 'Content-Type': 'application/json' },
@@ -225,6 +256,7 @@ export default {
             type: 'controller',
             callsign: controller.callsign,
             frequency: controller.frequency,
+            zlc: isZlcPosition(controller.callsign),
             requireConnection: env.REQUIRE_VATSIM_CONNECTION === 'true',
           }), {
             headers: { ...corsHeaders(env.CLIENT_URL), 'Content-Type': 'application/json' },

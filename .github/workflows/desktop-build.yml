@@ -37,25 +37,21 @@ jobs:
           fi
 
       # Tagged builds take their version from the tag. A two-part tag such as v1.67
-      # becomes 1.67.0 inside the app, which needs three parts. Updater artifacts are
-      # only produced when the signing key, public key and endpoint are all set.
+      # becomes 1.67.0 inside the app, which needs three parts. Update files are only
+      # produced when the signing key is set. The matching public key and the update
+      # address are in tauri.conf.json.
       - name: Write build config
         shell: bash
         working-directory: desktop
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          UPDATER_PUBKEY: ${{ vars.UPDATER_PUBKEY }}
-          UPDATER_ENDPOINT: ${{ vars.UPDATER_ENDPOINT }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           node -e '
-            const { VERSION, UPDATER_PUBKEY, UPDATER_ENDPOINT, TAURI_SIGNING_PRIVATE_KEY } = process.env;
+            const { VERSION, TAURI_SIGNING_PRIVATE_KEY } = process.env;
             const config = {};
             if (VERSION !== "dev") config.version = VERSION.split(".").length === 2 ? VERSION + ".0" : VERSION;
-            if (UPDATER_PUBKEY && UPDATER_ENDPOINT && TAURI_SIGNING_PRIVATE_KEY) {
-              config.bundle = { createUpdaterArtifacts: true };
-              config.plugins = { updater: { pubkey: UPDATER_PUBKEY, endpoints: [UPDATER_ENDPOINT] } };
-            }
+            if (TAURI_SIGNING_PRIVATE_KEY) config.bundle = { createUpdaterArtifacts: true };
             require("fs").writeFileSync("release.conf.json", JSON.stringify(config));
           '
 
@@ -121,33 +117,35 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      # The update manifest is only written for tagged, signed builds.
+      # The update manifest is only written for tagged, signed builds. Installed copies
+      # read it from the Worker, which serves this bucket at /desktop/.
       - name: Write update manifest
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          UPDATER_ENDPOINT: ${{ vars.UPDATER_ENDPOINT }}
+          DOWNLOAD_BASE: https://fsp.virtualfssphone.cc/desktop
         run: |
           node -e '
             const fs = require("fs");
-            const { VERSION, UPDATER_ENDPOINT } = process.env;
+            const { VERSION, DOWNLOAD_BASE } = process.env;
             const files = {
               "windows-x86_64": `vFSS-Phone-Setup-${VERSION}.exe`,
               "darwin-aarch64": `vFSS-Phone-${VERSION}.app.tar.gz`,
             };
             const signed = Object.values(files).every(f => fs.existsSync(`artifacts/${f}.sig`));
-            if (VERSION === "dev" || !UPDATER_ENDPOINT || !signed) {
+            if (VERSION === "dev" || !signed) {
               console.log("Skipping update manifest");
               process.exit(0);
             }
-            const base = UPDATER_ENDPOINT.slice(0, UPDATER_ENDPOINT.lastIndexOf("/"));
             const platforms = {};
             for (const [platform, file] of Object.entries(files)) {
               platforms[platform] = {
                 signature: fs.readFileSync(`artifacts/${file}.sig`, "utf8").trim(),
-                url: `${base}/${file}`,
+                url: `${DOWNLOAD_BASE}/${file}`,
               };
             }
-            const manifest = { version: VERSION, pub_date: new Date().toISOString(), platforms };
+            // The app compares three-part versions. The tag names the installer files.
+            const version = VERSION.split(".").length === 2 ? VERSION + ".0" : VERSION;
+            const manifest = { version, tag: VERSION, pub_date: new Date().toISOString(), platforms };
             fs.writeFileSync("artifacts/latest.json", JSON.stringify(manifest, null, 2));
           '
 

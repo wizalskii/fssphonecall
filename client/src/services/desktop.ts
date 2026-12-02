@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getVersion } from '@tauri-apps/api/app';
+import { parseRelease, type DesktopRelease } from '../utils/desktopUpdate';
 
 export interface DesktopSettings {
   pttKey: string;
@@ -25,6 +26,24 @@ export function getDesktopVersion(): Promise<string> {
 /** Resolves to the newer version when one is available, otherwise null. */
 export function checkForDesktopUpdate(): Promise<string | null> {
   return invoke<string | null>('check_for_updates');
+}
+
+/**
+ * Downloads and installs the newer version, then restarts the app. Resolves only if there
+ * was nothing to install. Rejects if the update failed or this copy can't update itself.
+ */
+export async function installDesktopUpdate(): Promise<void> {
+  await invoke<boolean>('install_update');
+}
+
+/** Asks the server which versions are published and whether this copy must update. Null if it can't be reached. */
+export async function getDesktopRelease(serverUrl: string, current: string): Promise<DesktopRelease | null> {
+  try {
+    const res = await fetch(`${serverUrl}/desktop/version?current=${encodeURIComponent(current)}`);
+    return res.ok ? parseRelease(await res.json()) : null;
+  } catch {
+    return null;
+  }
 }
 
 const base64url = (bytes: Uint8Array) =>

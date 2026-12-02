@@ -5,6 +5,7 @@ fn main() {
             "set_setting",
             "check_for_updates",
             "browser_login",
+            "install_update",
         ]));
     tauri_build::try_build(attributes).expect("failed to run tauri-build");
 }

@@ -10,11 +10,13 @@ import Settings from './pages/Settings';
 import Admin from './pages/Admin';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import RatingGate from './components/common/RatingGate';
+import DesktopUpdate from './components/common/DesktopUpdate';
 
 function App() {
   return (
     <AuthProvider>
       <ThemeProvider>
+      <DesktopUpdate />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/auth/callback" element={<AuthCallback />} />
