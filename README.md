@@ -29,7 +29,7 @@ vFSS Phone is a web-based Flight Service Station (FSS) phone for VATSIM, built f
 - If the WebSocket connection drops, the call ends and can't be resumed.
 - Mute works only on the phone page. There's no mute key that works while your flight simulator is in focus.
 - The desk phone has one line. Its keypad plays tones but doesn't dial.
-- Homepage desktop downloads aren't available. The unfinished Electron app is on hold.
+- The Tauri desktop app in `desktop/` loads the website in its own window. Push-to-talk isn't built in it yet.
 
 ## How it works
 
@@ -50,7 +50,7 @@ vFSS Phone is a web-based Flight Service Station (FSS) phone for VATSIM, built f
 client/      Web app
 worker/      Cloudflare backend
 shared/      Shared types
-electron/    Unfinished desktop app (on hold)
+desktop/     Tauri desktop app (loads the website)
 homepage/    Project website
 ```
 
@@ -92,7 +92,7 @@ We'll use external hosting for the live service and laptops only for development
 ### 5. Later
 
 - Remove old deployment files
-- Decide what to do with the unfinished Electron app
+- Decide what the desktop app should add over the website
 
 ### Future ideas (on hold)
 
@@ -105,7 +105,7 @@ See [CLAUDE.md](CLAUDE.md) for technical details and the full plan.
 
 These steps run the web app and Worker on your computer.
 
-You'll need Git, npm and Node.js. CI uses Node 20; check Wrangler's requirements if you use another version.
+You'll need Git, npm and Node.js. CI uses Node 22; check Wrangler's requirements if you use another version.
 
 ```bash
 git clone https://github.com/wizalskii/fssphonecall.git
@@ -161,7 +161,7 @@ To test a call, use two separate browser profiles and VATSIM test accounts: one 
 
 **For the new phone screens, deploy the Worker before the web app.** Older Workers reject sign-ons without a frequency. The new Worker supports both the old and new web apps. Everyone will need to sign in again once after this update.
 
-A `v*` tag or a manual run starts the Electron workflow, which is set up to publish installers. The Electron app is unfinished and on hold, so don't run the workflow without a maintainer's approval.
+A `v*` tag or a manual run starts the desktop workflow, which builds Windows and macOS installers and publishes them. Don't run it without a maintainer's approval.
 
 ## Contributing
 

@@ -1,0 +1,164 @@
+name: Desktop Build & Publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-desktop:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Update Rust toolchain
+        run: rustup update stable && rustup default stable
+
+      - run: npm ci
+
+      - name: Extract version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=dev" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Tagged builds take their version from the tag. Updater artifacts are
+      # only produced when the signing key, public key and endpoint are all set.
+      - name: Write build config
+        shell: bash
+        working-directory: desktop
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          UPDATER_PUBKEY: ${{ vars.UPDATER_PUBKEY }}
+          UPDATER_ENDPOINT: ${{ vars.UPDATER_ENDPOINT }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          node -e '
+            const { VERSION, UPDATER_PUBKEY, UPDATER_ENDPOINT, TAURI_SIGNING_PRIVATE_KEY } = process.env;
+            const config = {};
+            if (VERSION !== "dev") config.version = VERSION;
+            if (UPDATER_PUBKEY && UPDATER_ENDPOINT && TAURI_SIGNING_PRIVATE_KEY) {
+              config.bundle = { createUpdaterArtifacts: true };
+              config.plugins = { updater: { pubkey: UPDATER_PUBKEY, endpoints: [UPDATER_ENDPOINT] } };
+            }
+            require("fs").writeFileSync("release.conf.json", JSON.stringify(config));
+          '
+
+      - name: Build desktop app
+        working-directory: desktop
+        run: npx tauri build --config release.conf.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: Stage artifacts (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir stage
+          bundle=desktop/src-tauri/target/release/bundle
+          cp "$bundle"/nsis/*-setup.exe "stage/vFSS-Phone-Setup-$VERSION.exe"
+          if compgen -G "$bundle/nsis/*-setup.exe.sig" > /dev/null; then
+            cp "$bundle"/nsis/*-setup.exe.sig "stage/vFSS-Phone-Setup-$VERSION.exe.sig"
+          fi
+
+      - name: Stage artifacts (Mac)
+        if: matrix.os == 'macos-latest'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir stage
+          bundle=desktop/src-tauri/target/release/bundle
+          cp "$bundle"/dmg/*.dmg "stage/vFSS-Phone-$VERSION.dmg"
+          if compgen -G "$bundle/macos/*.app.tar.gz.sig" > /dev/null; then
+            cp "$bundle"/macos/*.app.tar.gz "stage/vFSS-Phone-$VERSION.app.tar.gz"
+            cp "$bundle"/macos/*.app.tar.gz.sig "stage/vFSS-Phone-$VERSION.app.tar.gz.sig"
+          fi
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: stage/*
+          if-no-files-found: error
+
+  publish-r2:
+    needs: build-desktop
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Extract version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=dev" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      # The update manifest is only written for tagged, signed builds.
+      - name: Write update manifest
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          UPDATER_ENDPOINT: ${{ vars.UPDATER_ENDPOINT }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const { VERSION, UPDATER_ENDPOINT } = process.env;
+            const files = {
+              "windows-x86_64": `vFSS-Phone-Setup-${VERSION}.exe`,
+              "darwin-aarch64": `vFSS-Phone-${VERSION}.app.tar.gz`,
+            };
+            const signed = Object.values(files).every(f => fs.existsSync(`artifacts/${f}.sig`));
+            if (VERSION === "dev" || !UPDATER_ENDPOINT || !signed) {
+              console.log("Skipping update manifest");
+              process.exit(0);
+            }
+            const base = UPDATER_ENDPOINT.slice(0, UPDATER_ENDPOINT.lastIndexOf("/"));
+            const platforms = {};
+            for (const [platform, file] of Object.entries(files)) {
+              platforms[platform] = {
+                signature: fs.readFileSync(`artifacts/${file}.sig`, "utf8").trim(),
+                url: `${base}/${file}`,
+              };
+            }
+            const manifest = { version: VERSION, pub_date: new Date().toISOString(), platforms };
+            fs.writeFileSync("artifacts/latest.json", JSON.stringify(manifest, null, 2));
+          '
+
+      - name: Install wrangler
+        run: npm install -g wrangler
+
+      - name: Upload to R2
+        run: |
+          for file in artifacts/*; do
+            case "$file" in *.sig) continue ;; esac
+            wrangler r2 object put "vfss-releases/$(basename "$file")" --file "$file" --remote
+          done
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

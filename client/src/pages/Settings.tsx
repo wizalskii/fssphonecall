@@ -1,5 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  isDesktop,
+  setDesktopSetting,
+  getDesktopVersion,
+  checkForDesktopUpdate,
+} from '../services/desktop';
 
 function getSettingSync(key: string): string | null {
   return localStorage.getItem(key);
@@ -7,8 +13,8 @@ function getSettingSync(key: string): string | null {
 
 function saveSetting(key: string, value: string) {
   localStorage.setItem(key, value);
-  if (window.electronAPI) {
-    window.electronAPI.setSetting(key, value);
+  if (isDesktop) {
+    setDesktopSetting(key, value).catch(() => {});
   }
 }
 
@@ -38,8 +44,8 @@ export default function Settings() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   useEffect(() => {
-    if (window.electronAPI) {
-      window.electronAPI.getVersion().then((v: string) => setVersion(v));
+    if (isDesktop) {
+      getDesktopVersion().then(setVersion).catch(() => {});
     }
   }, []);
 
@@ -113,7 +119,7 @@ export default function Settings() {
         stream.getTracks().forEach(t => t.stop());
         setMicTestPhase('playing');
 
-        const blob = new Blob(chunks, { type: 'audio/webm' });
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
         const url = URL.createObjectURL(blob);
         const audio = new Audio(url);
 
@@ -187,8 +193,8 @@ export default function Settings() {
     setUpdateStatus(null);
 
     try {
-      if (window.electronAPI?.checkForUpdates) {
-        const result = await window.electronAPI.checkForUpdates();
+      if (isDesktop) {
+        const result = await checkForDesktopUpdate();
         setUpdateStatus(result || 'UP TO DATE');
       } else {
         setUpdateStatus('UPDATES N/A IN BROWSER');
@@ -276,7 +282,7 @@ export default function Settings() {
               <div className="flex justify-between items-center">
                 <span className="panel-label">Platform</span>
                 <span className="lcd-text lcd-dim text-xs">
-                  {window.electronAPI ? 'ELECTRON' : 'BROWSER'}
+                  {isDesktop ? 'DESKTOP' : 'BROWSER'}
                 </span>
               </div>
             </div>

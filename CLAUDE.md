@@ -18,7 +18,7 @@ Guidance for Claude Code and contributors. Where this file and the code disagree
 - Build on the existing React app and Cloudflare Worker. Don't rewrite them in Python unless the maintainers decide to.
 - Choose voice options that work in the browser. Calls must not require a separate app.
 - Keep secrets on the server. Everything in the client build is public, including all `VITE_*` values.
-- A desktop app, possibly in Python, is only a **future idea**. Don't start one, or add Electron features, unless the maintainers ask. Keep the existing Electron code until both maintainers agree to remove it.
+- The website comes first. Mike added a Tauri desktop app in `desktop/` (#39), which loads the hosted web app in its own window. Don't expand it unless the maintainers ask, and keep calls working in a normal browser.
 
 ## Current status (2026-12-01)
 
@@ -45,7 +45,7 @@ These changes are mixed together in the working tree, and some files contain mor
 3. Agree on the release plan privately with Mike before pushing anything. A separate backend PR first is recommended, but not decided.
 4. Deploy the Worker, then the client. Everyone will need to sign in again once.
 5. Update the storage and STUN server sections of `PrivacyPolicy.tsx`, which are out of date, before releasing the new client.
-6. `npm ci` reported 52 package security warnings (2 low, 13 moderate, 34 high, 3 critical). They haven't been reviewed. Don't run `npm audit fix` without checking what it changes.
+6. Mike's #38 upgraded dependencies (Vite 8, React Router 7, CI on Node 22). `npm audit` now reports 0 warnings. After merging it, all tests, the client build and the local browser checks passed.
 
 **Waiting on the maintainers:**
 - Cloudflare findings and approval to commit, push, open PRs or deploy
@@ -54,14 +54,14 @@ These changes are mixed together in the working tree, and some files contain mor
 
 ## Current architecture
 
-npm workspaces: `client`, `worker`, `shared`, `electron`. `homepage/` is a separate static site.
+npm workspaces: `client`, `worker`, `shared`, `desktop`. `homepage/` is a separate static site.
 
 | Path | Purpose |
 |---|---|
 | `client/` | React 18, TypeScript, Vite, Tailwind |
 | `worker/` | Cloudflare Worker and the `LobbyDO` Durable Object |
 | `shared/types/` | Shared types and WebSocket messages |
-| `electron/` | Unfinished desktop app; on hold |
+| `desktop/` | Tauri desktop app that loads the hosted web app |
 | `homepage/` | Static landing page |
 
 There is no `server/` directory. Express, Socket.IO and Railway were replaced by Cloudflare. `Dockerfile`, `railway.json`, `nixpacks.toml`, `RAILWAY_DEPLOYMENT.md` and possibly `GITHUB_SETUP.md` are left over from the old setup. Don't use them as a reference, and ask before deleting them.
@@ -181,20 +181,20 @@ Durable Object storage uses these key prefixes: `ctrl:` (controllers), `call:` (
 
 ## Commands
 
-CI uses Node 20. Check the installed Wrangler version's Node requirement if you use another version.
+CI uses Node 22. Check the installed Wrangler version's Node requirement if you use another version.
 
 ```bash
 npm ci                      # install locked dependencies, from the repo root
 npm run build:shared        # required before running Worker tests
 npm run dev                 # Worker and client
-npm run dev:electron        # client and Electron; doesn't start the Worker
+npm run dev:desktop         # Tauri app against the local client; needs Rust
 npm run build               # shared and client
 npm run type-check:worker
 (cd worker && npm test)     # Vitest
 (cd client && npm test)     # Vitest
 ```
 
-Worker tests import from `shared/dist`, so rebuild `shared` after changing it. Before opening a PR, run the same checks as CI: build `shared`, type-check the Worker, run the Worker and client tests, then build the client. Tests cover call tracking, the controller registry, request, rating and connection checks, VATSIM user details, token purposes, contacts, call states, `socketService` with fake sockets, and `VoiceSession` with fake browser audio. They don't cover `LobbyDO`, the React hooks, real networks or live audio. `client/vitest.config.ts` is separate because the app and Vitest use different Vite versions.
+Worker tests import from `shared/dist`, so rebuild `shared` after changing it. Before opening a PR, run the same checks as CI: build `shared`, type-check the Worker, run the Worker and client tests, then build the client. Tests cover call tracking, the controller registry, request, rating and connection checks, VATSIM user details, token purposes, contacts, call states, `socketService` with fake sockets, and `VoiceSession` with fake browser audio. They don't cover `LobbyDO`, the React hooks, real networks or live audio. `client/vitest.config.ts` keeps tests separate from the app's React and dev-server settings.
 
 ### Local setup
 
@@ -214,7 +214,7 @@ Never commit secrets or user tokens, and don't log them. This repo is public.
 
 ### Deployment
 
-**Pushing or merging to `main` deploys the Worker to production once CI passes.** The workflow doesn't deploy the client or homepage. Their Cloudflare hosting is configured outside this repo, so confirm how it works before changing it. A `v*` tag, or a manual run, starts the Electron workflow, which also publishes to R2. Get a maintainer's approval before merging, tagging, deploying or running that workflow.
+**Pushing or merging to `main` deploys the Worker to production once CI passes.** The workflow doesn't deploy the client or homepage. Their Cloudflare hosting is configured outside this repo, so confirm how it works before changing it. A `v*` tag, or a manual run, starts the desktop workflow, which builds Windows and macOS installers and publishes them to R2. Get a maintainer's approval before merging, tagging, deploying or running that workflow.
 
 **For the new phone screens, deploy the Worker before the client.** Older Workers reject sign-ons without a frequency.
 
@@ -236,10 +236,9 @@ Unless noted, these were found by reading the code and haven't been reproduced.
 - There is no WebRTC recovery (ICE restart) or quality monitoring.
 - Mute works only on the page. Users must mute before transmitting in a simulator, or the other person will hear them.
 
-**Electron (on hold)**
-- Global push-to-talk is a stub, and the configured icon files are missing.
-- Asset paths, `BrowserRouter` and the login redirect are set up for the web, not for a packaged app loaded from `file://`.
-- Installer names don't appear to match the upload step, there is no Linux build, and the homepage download buttons go to `#`.
+**Desktop app (Tauri)**
+- It saves a `pttKey` setting, but push-to-talk isn't built, and the web app no longer has a push-to-talk setting.
+- Its update check has no endpoint or public key yet. There is no Linux build.
 
 ## Roadmap (planned, not built)
 
@@ -320,7 +319,7 @@ Measure the current WebRTC audio first. If it doesn't meet the goals, build a sm
 ### 5. Later
 
 - Remove the old Railway files after both maintainers agree.
-- Decide whether to keep or remove the Electron code and its publishing workflow.
+- Decide what the desktop app should add over the website, such as push-to-talk while a simulator is in focus.
 
 ## Future ideas (on hold)
 
