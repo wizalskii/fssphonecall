@@ -28,6 +28,9 @@ jobs:
       - name: Run tests
         run: cd worker && npm test
 
+      - name: Run client tests
+        run: cd client && npm test
+
       - name: Build client
         run: cd client && npm run build
 

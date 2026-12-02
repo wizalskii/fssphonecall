@@ -17,7 +17,7 @@ describe('CallManager', () => {
     expect(call.status).toBe('ringing');
     expect(call.pilotConnectionId).toBe('pilot-1');
     expect(call.pilotCid).toBe('1234567');
-    expect(call.pilotCallsign).toBe('N12345');
+    expect(call.pilotCallsign).toBe('CID 1234567'); // client-sent callsign is ignored
     expect(call.controllerId).toBe('ctrl-1');
     expect(call.controllerConnectionId).toBe('ctrl-conn-1');
     expect(call.createdAt).toBeTypeOf('number');
@@ -153,5 +153,19 @@ describe('CallManager', () => {
     // but the manager itself should still store it
     expect(cm.findById('ended-call')).toBeDefined();
     expect(cm.getActive()).toHaveLength(0);
+  });
+
+  it('uses the login CID when no callsign is sent', () => {
+    const call = cm.create('p1', '7654321', 'c1', { controllerId: 'ctrl1' });
+    expect(call.pilotCid).toBe('7654321');
+    expect(call.pilotCallsign).toBe('CID 7654321');
+  });
+
+  it('replaces the typed callsign on older saved calls', () => {
+    cm.restore({
+      id: 'old', pilotConnectionId: 'p', pilotCid: '42', pilotCallsign: 'Typed Name',
+      controllerId: 'c', controllerConnectionId: 'cc', status: 'active', createdAt: 1,
+    });
+    expect(cm.findById('old')!.pilotCallsign).toBe('CID 42');
   });
 });

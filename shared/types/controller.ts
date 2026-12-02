@@ -1,14 +1,17 @@
+/** A signed-on position. Sent to every connected user, so it must never include a real name. */
 export interface Controller {
   id: string;
   cid: string;
-  name: string;
   callsign: string;
-  frequency: string;
   status: 'online' | 'busy';
   connectionId: string;
 }
 
+/** Longest position name a controller can sign on with. The desk phone and the server both enforce it. */
+export const MAX_CALLSIGN_LENGTH = 40;
+
 export interface ControllerRegistration {
   callsign: string;
-  frequency: string;
+  /** @deprecated Sent by older clients and ignored. */
+  frequency?: string;
 }

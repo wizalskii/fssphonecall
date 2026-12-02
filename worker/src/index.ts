@@ -233,7 +233,8 @@ export default {
       const stub = env.LOBBY.get(id);
       const headers = new Headers(request.headers);
       headers.set('X-User-CID', result.user.cid);
-      headers.set('X-User-Name', result.user.name);
+      // Never forward a name, including one supplied by the client
+      headers.delete('X-User-Name');
       headers.set('X-User-Rating', String(result.user.rating));
       headers.set('X-User-Rating-Short', result.user.ratingShort);
       headers.set('X-User-Rating-Long', result.user.ratingLong);

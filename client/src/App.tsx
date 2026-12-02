@@ -25,7 +25,7 @@ function App() {
           <ProtectedRoute><PilotView /></ProtectedRoute>
         } />
         <Route path="/controller" element={
-          <ProtectedRoute><RatingGate minRating={2}><ControllerView /></RatingGate></ProtectedRoute>
+          <ProtectedRoute><RatingGate><ControllerView /></RatingGate></ProtectedRoute>
         } />
       </Routes>
       </ThemeProvider>

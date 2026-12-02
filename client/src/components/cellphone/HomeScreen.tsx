@@ -1,0 +1,29 @@
+import { formatTime, useClock } from '../../hooks/useClock';
+import { PersonIcon, SlidersIcon } from './Icons';
+
+interface HomeScreenProps {
+  onOpenContacts: () => void;
+  onOpenSettings: () => void;
+}
+
+export default function HomeScreen({ onOpenContacts, onOpenSettings }: HomeScreenProps) {
+  const now = useClock();
+  return (
+    <div className="cell-home">
+      <div className="cell-clock">
+        <div>{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+        <time>{formatTime(now)}</time>
+      </div>
+      <div className="cell-apps">
+        <button type="button" onClick={onOpenContacts}>
+          <span className="cell-app-icon cell-app-contacts"><PersonIcon /></span>
+          Contacts
+        </button>
+        <button type="button" onClick={onOpenSettings}>
+          <span className="cell-app-icon cell-app-settings"><SlidersIcon /></span>
+          Settings
+        </button>
+      </div>
+    </div>
+  );
+}

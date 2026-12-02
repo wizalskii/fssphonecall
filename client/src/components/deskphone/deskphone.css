@@ -1,0 +1,146 @@
+.desk-phone {
+  --desk-body: linear-gradient(160deg, #43474d, #24272b 60%);
+  --desk-key: linear-gradient(#5a5f66, #3c4046);
+  --desk-edge: #14161a;
+  width: min(720px, 100%);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 22px;
+  padding: 24px;
+  border-radius: 26px;
+  background: var(--desk-body);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, .5), inset 0 2px 1px rgba(255, 255, 255, .2), inset 0 -6px 10px rgba(0, 0, 0, .35);
+  color: #f1f3f5;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+[data-theme="light"] .desk-phone { --desk-body: linear-gradient(160deg, #5a5f67, #383c43 60%); }
+
+/* Handset */
+.desk-cradle { padding: 12px; border-radius: 22px; background: rgba(0, 0, 0, .3); box-shadow: inset 0 3px 10px rgba(0, 0, 0, .5); }
+.desk-handset {
+  width: 100%;
+  height: 100%;
+  min-height: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 24px;
+  transition: transform .25s ease, filter .25s ease;
+}
+.desk-handset-end {
+  flex: none;
+  width: 100%;
+  height: 112px;
+  border-radius: 24px;
+  background: linear-gradient(100deg, #555a62, #24272b 70%);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, .5), inset 2px 2px 2px rgba(255, 255, 255, .15);
+}
+.desk-handset-grip {
+  flex: 1;
+  width: 62%;
+  margin: -14px 0;
+  background: linear-gradient(90deg, #4c5158, #2b2e33 70%);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, .4);
+}
+.desk-handset-lifted { transform: translate(-14px, -16px) rotate(-5deg); filter: drop-shadow(16px 22px 12px rgba(0, 0, 0, .55)); }
+.desk-handset:disabled { cursor: default; }
+
+/* Screen */
+.desk-body { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.desk-brand { display: flex; justify-content: space-between; align-items: center; font-weight: 700; letter-spacing: 2px; }
+.desk-light { width: 92px; height: 12px; border-radius: 6px; background: #51272a; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .6); }
+.desk-light-on { background: #ff3b30; box-shadow: 0 0 16px #ff3b30; }
+.desk-display { display: grid; grid-template-columns: 1fr 92px; gap: 12px; align-items: start; }
+.desk-display-glass { min-width: 0; padding: 10px 10px 0; border-radius: 14px; background: #0b0c0e; }
+.desk-screen { min-height: 200px; display: flex; flex-direction: column; border-radius: 6px 6px 0 0; background: linear-gradient(#174a73, #0e2c48); }
+.desk-screen-top { display: flex; justify-content: space-between; gap: 10px; padding: 7px 11px; background: rgba(0, 0, 0, .3); font-size: 13px; }
+.desk-screen-top span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk-screen-alert { padding: 4px 10px; background: #ffe08a; color: #3d2e00; font-size: 12px; text-align: center; }
+.desk-screen-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 12px; text-align: center; }
+.desk-screen-status { font-size: 15px; opacity: .9; }
+.desk-caller { font-size: 25px; font-weight: 600; overflow-wrap: anywhere; }
+.desk-screen [role="timer"] { font-size: 19px; font-variant-numeric: tabular-nums; }
+.desk-muted { padding: 1px 10px; border-radius: 10px; background: #c92a2a; font-size: 13px; }
+.desk-notice { color: #ffe08a; font-size: 13px; }
+.desk-idle-date { font-size: 18px; }
+.desk-screen form { width: 100%; max-width: 270px; text-align: left; }
+.desk-screen label { font-size: 13px; }
+.desk-screen input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 5px; background: #fff; color: #10243a; font-size: 16px; }
+.desk-enable-audio { padding: 6px 14px; border-radius: 5px; background: #fff; color: #10243a; font-size: 14px; font-weight: 600; }
+
+.desk-softkeys { display: grid; grid-template-columns: repeat(4, 1fr); }
+.desk-softkeys > * { min-width: 0; padding-bottom: 11px; }
+.desk-softkeys span { display: block; }
+.desk-softkey-label {
+  height: 32px;
+  border: solid #0e2c48;
+  border-width: 0 1px;
+  background: #d5e2ee;
+  color: #10243a;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 32px;
+  text-align: center;
+  white-space: nowrap;
+}
+.desk-softkeys > div .desk-softkey-label { background: #123a5c; }
+.desk-softkeys button:disabled .desk-softkey-label { color: #5d6b79; }
+.desk-softkey-cap { height: 15px; margin: 10px 9px 0; border-radius: 5px; background: var(--desk-key); box-shadow: 0 2px 2px #000; }
+.desk-softkeys button:active .desk-softkey-cap { transform: translateY(2px); box-shadow: none; }
+
+.desk-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--desk-key);
+  box-shadow: 0 3px 3px var(--desk-edge);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.desk-line-light { flex: none; width: 8px; height: 20px; border-radius: 3px; background: #23262a; }
+.desk-line-idle, .desk-line-active { background: #38d16a; }
+.desk-line-active { box-shadow: 0 0 8px #38d16a; }
+.desk-line-ringing { background: #ffb020; box-shadow: 0 0 10px #ffb020; }
+
+/* Keys */
+.desk-controls { display: grid; grid-template-columns: minmax(0, 250px) 1fr; gap: 22px; }
+.desk-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.desk-key {
+  min-height: 44px;
+  border-radius: 9px;
+  background: var(--desk-key);
+  box-shadow: 0 3px 3px var(--desk-edge), inset 0 1px 0 rgba(255, 255, 255, .2);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.desk-key small { display: block; min-height: 10px; font-size: 9px; font-weight: 400; letter-spacing: 1px; }
+.desk-key:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+.desk-key:disabled { opacity: .5; }
+.desk-side-keys { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+.desk-mute { width: 100%; font-size: 14px; }
+.desk-mute[aria-pressed="true"] { background: #c92a2a; box-shadow: 0 0 14px rgba(255, 59, 48, .7); }
+.desk-volume { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; font-size: 12px; text-align: center; }
+
+@keyframes desk-flash { 50% { opacity: .25; } }
+.desk-flash { animation: desk-flash 1s steps(1) infinite; }
+
+@media (max-width: 640px) {
+  .phone-page-desk { padding: 10px; }
+  .desk-phone { grid-template-columns: 54px minmax(0, 1fr); gap: 10px; padding: 12px; border-radius: 20px; }
+  .desk-cradle { padding: 5px; border-radius: 14px; }
+  .desk-handset-end { height: 88px; border-radius: 14px; }
+  .desk-handset-lifted { transform: translate(-3px, -12px) rotate(-2deg); }
+  .desk-display, .desk-controls { grid-template-columns: minmax(0, 1fr); }
+  .desk-line { margin-top: 0; }
+  .desk-softkey-label { font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-flash { animation: none; }
+  .desk-handset { transition: none; }
+}

@@ -1,31 +1,10 @@
-import { SignJWT, jwtVerify } from 'jose';
-import { signToken, verifyToken } from './utils/jwt';
+import { signState, signToken, verifyState, verifyToken } from './utils/jwt';
 import { corsHeaders } from './utils/cors';
+import { parseVatsimResponse } from './utils/user';
 import type { Env } from './index';
-import type { VatsimUser } from '@fssphone/shared';
-
-/** Generate a signed, short-lived state token for CSRF protection */
-async function generateState(jwtSecret: string): Promise<string> {
-  const secret = new TextEncoder().encode(jwtSecret);
-  return await new SignJWT({ purpose: 'oauth-state' })
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuedAt()
-    .setExpirationTime('10m')
-    .sign(secret);
-}
-
-async function verifyState(state: string, jwtSecret: string): Promise<boolean> {
-  try {
-    const secret = new TextEncoder().encode(jwtSecret);
-    const { payload } = await jwtVerify(state, secret);
-    return payload.purpose === 'oauth-state';
-  } catch {
-    return false;
-  }
-}
 
 export async function handleAuthVatsim(env: Env): Promise<Response> {
-  const state = await generateState(env.JWT_SECRET);
+  const state = await signState(env.JWT_SECRET);
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: env.VATSIM_CLIENT_ID,
@@ -63,22 +42,17 @@ export async function handleAuthCallback(request: Request, env: Env): Promise<Re
       }).toString(),
     });
 
-    const tokenData = await tokenRes.json() as { access_token: string };
-    const accessToken = tokenData.access_token;
+    if (!tokenRes.ok) throw new Error(`Token request failed (${tokenRes.status})`);
+    const { access_token: accessToken } = await tokenRes.json() as { access_token?: string };
+    if (!accessToken) throw new Error('No access token');
 
     const userRes = await fetch(`${env.VATSIM_AUTH_URL}/api/user`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
+    if (!userRes.ok) throw new Error(`User request failed (${userRes.status})`);
 
-    const userData = await userRes.json() as { data: { cid: string; personal: { name_full: string }; vatsim: { rating: { id: number; short: string; long: string } } } };
-    const d = userData.data;
-    const user: VatsimUser = {
-      cid: d.cid,
-      name: d.personal.name_full,
-      rating: d.vatsim.rating.id,
-      ratingShort: d.vatsim.rating.short,
-      ratingLong: d.vatsim.rating.long,
-    };
+    const user = parseVatsimResponse(await userRes.json());
+    if (!user) throw new Error('VATSIM sent missing or invalid user details');
 
     const token = await signToken(user, env.JWT_SECRET);
     return Response.redirect(`${env.CLIENT_URL}/auth/callback?token=${token}`, 302);
