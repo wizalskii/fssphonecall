@@ -20,37 +20,46 @@ Guidance for Claude Code and contributors. Where this file and the code disagree
 - Keep secrets on the server. Everything in the client build is public, including all `VITE_*` values.
 - The website comes first. Mike added a Tauri desktop app in `desktop/` (#39), which loads the hosted web app in its own window. Don't expand it unless the maintainers ask, and keep calls working in a normal browser.
 
-## Current status (2026-12-01)
+## Status and handoff (updated 2026-12-01)
 
-Update or remove this section as things change. Check `git status` and `git log` before relying on it.
+**Two Claude agents work on this repo:** one with `wizalskii` and one with Mike (`miguellini37`). This section is how they stay in sync. **Read it before starting work, and update it in the same PR whenever you finish, start or claim something.** If it disagrees with `git log` or open PRs, trust those and fix this section.
 
-**On local branch `feat/phone-ui`, based on `16bd628`. Not committed, pushed or deployed:**
-- Pilot cell phone, controller desk phone, CID-only caller ID, and open mic with Mute
-- WebSocket reliability fixes
-- Stricter login checks and the S1-or-higher rule, enforced by the server
+### Done
+**On `main`:**
+- #38 (Mike): dependency upgrades (Vite 8, React Router 7, Wrangler, Vitest). CI uses Node 22, and `npm audit` reports 0 warnings.
+- #39 (Mike): Tauri desktop app in `desktop/` replaces Electron. It loads the hosted web app.
 
-These changes are mixed together in the working tree, and some files contain more than one of them. Separate them carefully if they go into different PRs.
+**In PR #40 (`feat/phone-ui`, from `wizalskii`'s agent). CI passes, but it isn't merged yet:**
+- **Sign-in security fixes.** Tokens are only accepted for their intended use, and user details are validated. See "Login and connection". **Merging #40 deploys these to production. Until then, the live site doesn't have them.**
+- **Only S1 and above can be controllers**, enforced by the server (`shared/types/rating.ts`).
+- **Phones:** pilots use a cell phone with Contacts, and controllers use a desk phone. Caller ID shows only the CID. Real names aren't shared or stored by the lobby. Open mic with Mute replaces push-to-talk on the website.
+- **Connection reliability:** heartbeat, reconnect delays, dead-connection cleanup, replacing a page's old connection, and message validation.
+- **Client tests** (Vitest) in CI. Also includes #38 and #39, merged into the branch.
+- **Testing:** 140 Worker tests, 46 client tests and 85 local browser checks pass. Firefox audio was tested with fake mics, and sign-in with a fake VATSIM server. The old web app works with the new Worker. Not tested: real VATSIM login, two networks, TURN, Safari on iPhone and live Cloudflare.
 
-**Local results:**
-- The shared build, Worker type-check and client build pass, along with 140 Worker tests and 46 client tests.
-- All 85 browser checks pass. Separate tests for two-way Firefox audio with fake mics, login with a fake VATSIM server, replaced connections, stale connections and a server restart during a call also pass. These scripts aren't in the repo.
-- The current web app can sign on, call and hang up with the new Worker.
-- `wizalskii` liked the phone screens and made a call between them on one laptop. Speaker feedback confirmed that real mic audio reached the speakers. Use headphones when testing on one computer.
+### Next steps, in order
+1. **Merge #40.** If the web app deploys automatically from `main`, make sure the Worker deploy finishes first (see "Deployment"). Everyone must sign in again once.
+2. **After the deploy:** test real VATSIM sign-in, a call between two networks, and an S1+ controller and an OBS user trying to go online.
+3. **Claimed by `wizalskii`'s agent; Mike's agent should not start this:** controller **hold and multiple lines**. Allow up to 4 calls per controller with one active at a time, and play original, lighthearted hold music to the pilot on hold. It will change `lobby.ts`, `CallManager`, `shared/types/{call,protocol}.ts`, `useControllerPhone`, `callState.ts` and `components/deskphone/`. Avoid big changes to those files until it's merged, or coordinate first.
+4. Update the storage and STUN server sections of `PrivacyPolicy.tsx` before or soon after #40 goes live.
+5. **Unclaimed:** ringing and reconnect timeouts, rejoining a dropped call, a sign-in error message on the home page, and keeping the login token out of the callback URL. See "Roadmap". **Claim an item here before starting it.**
 
-**Not tested:** real VATSIM login, calls between two networks, TURN, Safari on iPhone, choosing specific audio devices, Cloudflare's live network, Wi-Fi changes, laptop sleep, hours in a background tab, and closing connections that no longer meet the rules after a real Worker update.
+### Open decisions (maintainers)
+- Whether controllers should be signed off when their 8-hour login expires. Recommended: yes, after any current call ends.
+- Whether positions need higher ratings, ZLC roster membership or an active VATSIM connection
+- What the desktop app should add, such as push-to-talk while a simulator is in focus. The web app no longer has a push-to-talk setting, and the desktop app's saved `pttKey` isn't used.
 
-**Before release:**
-1. Keep the backend on Cloudflare; don't move it to Railway. `wizalskii` confirmed in the dashboard (2026-12-01) that the `fssphone-server` Worker has `fsp.virtualfssphone.cc` as a custom domain or route. That is the same Worker name as in `worker/wrangler.toml`. Still to check, with Mike's help if needed: that the dashboard account matches `account_id` in that file, that recent deployments came from CI, how the client and homepage are deployed, and whether `TURN_KEY_ID` and `TURN_API_TOKEN` exist. The domain isn't set in `wrangler.toml`, so it's managed outside the repo. Never share secret values.
-2. Find out whether the client deploys automatically from GitHub. If it does, hold back the client changes until the new Worker is live.
-3. Agree on the release plan privately with Mike before pushing anything. A separate backend PR first is recommended, but not decided.
-4. Deploy the Worker, then the client. Everyone will need to sign in again once.
-5. Update the storage and STUN server sections of `PrivacyPolicy.tsx`, which are out of date, before releasing the new client.
-6. Mike's #38 upgraded dependencies (Vite 8, React Router 7, CI on Node 22). `npm audit` now reports 0 warnings. After merging it, all tests, the client build and the local browser checks passed.
+### Hosting facts
+- **Backend:** Cloudflare Worker `fssphone-server`, with `fsp.virtualfssphone.cc` as a custom domain or route. `wizalskii` confirmed this in the dashboard. Railway is no longer used.
+- **Unconfirmed:** how `client.virtualfssphone.cc` and the homepage deploy, and whether `TURN_KEY_ID` and `TURN_API_TOKEN` are set. Record the answers here, never the secret values.
 
-**Waiting on the maintainers:**
-- Cloudflare findings and approval to commit, push, open PRs or deploy
-- The name and email for `wizalskii`'s commits. GitHub's private no-reply email is recommended.
-- Whether to sign controllers off when their 8-hour login expires. Recommended: yes, after any current call ends.
+### How both agents work
+- `git fetch` first. Work on a branch and open a PR. **Don't push directly to `main`, and never force-push it:** the other agent's branches are based on it. Ask the maintainers before merging, because merging to `main` deploys the Worker.
+- Keep each PR to one task, and say what you did and didn't test. Run the CI checks under "Commands" before pushing.
+- **Before building, check open PRs and this section** so the same work isn't done twice. Base new work on the latest `main`, or on a PR branch if you need its changes.
+- Follow "Microphone safety", "Privacy and realism" and "Controller ratings" below. Enforce access rules in the Worker, not only in the page.
+- **Never put security problems or how to exploit them in this public repo,** including issues, PRs, commits and comments. Maintainers share those privately.
+- Commits end with a `Co-Authored-By` line for the Claude model used, and PRs end with the Claude Code line. Don't commit secrets or `.dev.vars`.
 
 ## Current architecture
 
