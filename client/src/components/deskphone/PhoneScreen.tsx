@@ -1,6 +1,6 @@
 import { MAX_CALLSIGN_LENGTH, MAX_LINES } from '@fssphone/shared';
 import { formatDate, formatTime } from '../../hooks/useClock';
-import { useCallerInfo } from '../../hooks/useCallerInfo';
+import { useCallerInfo, type CallerInfo } from '../../hooks/useCallerInfo';
 import { selectedLine, type DeskLine, type DeskState } from '../../utils/callState';
 
 interface PhoneScreenProps {
@@ -42,11 +42,27 @@ export function callTime(line: DeskLine, now: Date): string {
   return seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${rest}` : rest;
 }
 
+/** The filed rules and cruising altitude, such as "IFR FL350". */
+export function filedText(flight: CallerInfo): string | null {
+  return [flight.rules, flight.cruise].filter(Boolean).join(' ') || null;
+}
+
+/** Where the aircraft is now, such as "Sector 44, 12,300 ft". */
+export function positionText(flight: CallerInfo): string | null {
+  const parts = [
+    flight.sector ? `Sector ${flight.sector}` : null,
+    flight.altitude !== null ? `${flight.altitude.toLocaleString('en-US')} ft` : null,
+  ];
+  return parts.filter(Boolean).join(', ') || null;
+}
+
 function CallDetail({ line, now, isMuted }: { line: DeskLine; now: Date; isMuted: boolean }) {
   const flight = useCallerInfo(line.cid);
   const route = flight && (flight.departure || flight.arrival)
     ? `${flight.departure ?? '----'} to ${flight.arrival ?? '----'}`
     : null;
+  const filed = flight && filedText(flight);
+  const position = flight && positionText(flight);
   return (
     <div className="desk-detail">
       <div className="desk-detail-status" role="status">
@@ -60,7 +76,10 @@ function CallDetail({ line, now, isMuted }: { line: DeskLine; now: Date; isMuted
         <dl className="desk-flight">
           <div><dt>Callsign</dt><dd>{flight.callsign}</dd></div>
           {flight.aircraft && <div><dt>Type</dt><dd>{flight.aircraft}</dd></div>}
-          {route && <div><dt>Route</dt><dd>{route}</dd></div>}
+          {route && <div className="desk-flight-wide"><dt>Route</dt><dd>{route}</dd></div>}
+          {filed && <div><dt>Filed</dt><dd>{filed}</dd></div>}
+          {flight.squawk && <div><dt>Squawk</dt><dd>{flight.squawk}</dd></div>}
+          {position && <div className="desk-flight-wide"><dt>Now</dt><dd>{position}</dd></div>}
         </dl>
       ) : (
         <div className="desk-flight-none">Not found on the network</div>

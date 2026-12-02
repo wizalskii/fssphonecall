@@ -1,7 +1,7 @@
 import { handleAuthVatsim, handleAuthCallback, handleAuthMe, handleDesktopExchange } from './auth';
 import { handleCors, corsHeaders } from './utils/cors';
 import { verifyToken, signWsTicket, verifyWsTicket } from './utils/jwt';
-import { sectorAt } from './utils/sectors';
+import { flightOf, type FeedPilot } from './utils/flight';
 import { isAdmin } from './utils/admin';
 import { isZlcPosition } from '@fssphone/shared';
 import { MANIFEST_FILE, describeRelease, isReleaseFile } from './utils/desktopRelease';
@@ -217,14 +217,7 @@ export default {
         }
 
         const data = await dataRes.json() as {
-          pilots: {
-            cid: number;
-            callsign: string;
-            latitude?: number;
-            longitude?: number;
-            altitude?: number;
-            flight_plan?: { aircraft_short?: string; departure?: string; arrival?: string } | null;
-          }[];
+          pilots: FeedPilot[];
           controllers: { cid: number; callsign: string; frequency: string; facility: number }[];
           atis: { cid: number; callsign: string; frequency: string }[];
         };
@@ -232,16 +225,13 @@ export default {
         // Search pilots
         const pilot = data.pilots.find((p) => p.cid === cidNumber);
         if (pilot) {
+          const flight = flightOf(pilot);
           return new Response(JSON.stringify({
             online: true,
             type: 'pilot',
-            callsign: pilot.callsign,
             frequency: null,
-            aircraft: pilot.flight_plan?.aircraft_short || null,
-            departure: pilot.flight_plan?.departure || null,
-            arrival: pilot.flight_plan?.arrival || null,
-            sector: sectorAt(pilot.latitude, pilot.longitude, pilot.altitude),
-            zlc: sectorAt(pilot.latitude, pilot.longitude, pilot.altitude) !== null,
+            ...flight,
+            zlc: flight.sector !== null,
             requireConnection: env.REQUIRE_VATSIM_CONNECTION === 'true',
           }), {
             headers: { ...corsHeaders(env.CLIENT_URL), 'Content-Type': 'application/json' },

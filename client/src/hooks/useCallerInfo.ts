@@ -9,6 +9,14 @@ export interface CallerInfo {
   aircraft: string | null;
   departure: string | null;
   arrival: string | null;
+  rules: 'IFR' | 'VFR' | null;
+  /** Filed cruising altitude, such as "FL350". */
+  cruise: string | null;
+  squawk: string | null;
+  /** Current altitude in feet. */
+  altitude: number | null;
+  /** The ZLC sector the aircraft is in. */
+  sector: string | null;
 }
 
 const cache = new Map<string, { at: number; info: CallerInfo | null }>();
@@ -25,6 +33,11 @@ async function lookUp(cid: string): Promise<CallerInfo | null> {
     aircraft: data.aircraft ?? null,
     departure: data.departure ?? null,
     arrival: data.arrival ?? null,
+    rules: data.rules === 'IFR' || data.rules === 'VFR' ? data.rules : null,
+    cruise: data.cruise ?? null,
+    squawk: data.squawk ?? null,
+    altitude: typeof data.altitude === 'number' ? data.altitude : null,
+    sector: data.sector ?? null,
   };
 }
 
