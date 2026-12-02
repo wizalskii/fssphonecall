@@ -1,4 +1,4 @@
-import { canControl } from '@fssphone/shared';
+import { MAX_CALLSIGN_LENGTH, canControl } from '@fssphone/shared';
 import type { Call, ClientMessage, Controller, ErrorPayload } from '@fssphone/shared';
 
 type Fields = Record<string, unknown>;
@@ -40,9 +40,6 @@ export function parseClientMessage(text: string): ClientMessage | null {
   };
   return isValid() ? (msg as unknown as ClientMessage) : null;
 }
-
-/** Matches the limit on the desk phone's position field. */
-export const MAX_CALLSIGN_LENGTH = 40;
 
 /** Returns the trimmed position name, or null if it is empty, too long or has control characters. */
 export function cleanCallsign(value: unknown): string | null {

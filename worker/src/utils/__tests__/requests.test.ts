@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import { MAX_CALLSIGN_LENGTH } from '@fssphone/shared';
 import type { Call, Controller } from '@fssphone/shared';
-import { MAX_CALLSIGN_LENGTH, checkCallRequest, checkRegistration, cleanCallsign, parseClientMessage } from '../requests';
+import { checkCallRequest, checkRegistration, cleanCallsign, parseClientMessage } from '../requests';
 
 const controller: Controller = { id: 'c', cid: '1', callsign: 'SEA_RAD', connectionId: 'x', status: 'online' };
 const call: Call = {
