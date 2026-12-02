@@ -2,12 +2,13 @@ import { SignJWT, jwtVerify } from 'jose';
 import type { JWTPayload } from 'jose';
 import type { VatsimUser } from '@fssphone/shared';
 import { parseUser } from './user';
+import { parseDesktopLogin, type DesktopLogin } from './desktopLogin';
 
 /**
  * Each token has one purpose and is only accepted for that purpose.
  * Always sign and check tokens with the two functions below.
  */
-type Purpose = 'session' | 'ws-ticket' | 'oauth-state';
+type Purpose = 'session' | 'ws-ticket' | 'oauth-state' | 'desktop-code';
 
 function getSecret(jwtSecret: string): Uint8Array {
   return new TextEncoder().encode(jwtSecret);
@@ -62,8 +63,33 @@ export async function verifyWsTicket(ticket: string, jwtSecret: string): Promise
 }
 
 /** Signs the OAuth state, which protects the login redirect. */
-export function signState(jwtSecret: string): Promise<string> {
-  return sign('oauth-state', {}, '10m', jwtSecret);
+export function signState(jwtSecret: string, desktop?: DesktopLogin): Promise<string> {
+  return sign('oauth-state', desktop ? { desktop } : {}, '10m', jwtSecret);
+}
+
+/** Checks the OAuth state. Returns the desktop login it was started for, if any, or null if the state is bad. */
+export async function readState(state: string, jwtSecret: string): Promise<{ desktop?: DesktopLogin } | null> {
+  try {
+    const payload = await verify('oauth-state', state, jwtSecret);
+    if (payload.desktop === undefined) return {};
+    const desktop = parseDesktopLogin(payload.desktop);
+    return desktop ? { desktop } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Signs the 60-second code the desktop app swaps for a session. It only works with the app's verifier. */
+export function signDesktopCode(user: VatsimUser, challenge: string, jwtSecret: string): Promise<string> {
+  return sign('desktop-code', { ...user, challenge }, '60s', jwtSecret);
+}
+
+export async function verifyDesktopCode(
+  code: string, jwtSecret: string,
+): Promise<{ user: VatsimUser; challenge: string; jti: string }> {
+  const payload = await verify('desktop-code', code, jwtSecret);
+  if (typeof payload.challenge !== 'string') throw new Error('Missing challenge');
+  return { user: requireUser(payload), challenge: payload.challenge, jti: payload.jti! };
 }
 
 export async function verifyState(state: string, jwtSecret: string): Promise<boolean> {

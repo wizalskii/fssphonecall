@@ -1,11 +1,20 @@
-import { signState, signToken, verifyState, verifyToken } from './utils/jwt';
+import { readState, signDesktopCode, signState, signToken, verifyDesktopCode, verifyToken } from './utils/jwt';
+import { desktopReturnUrl, matchesChallenge, parseDesktopLogin, wantsDesktopLogin } from './utils/desktopLogin';
 import { corsHeaders } from './utils/cors';
 import { isAdmin } from './utils/admin';
 import { parseVatsimResponse } from './utils/user';
 import type { Env } from './index';
 
-export async function handleAuthVatsim(env: Env): Promise<Response> {
-  const state = await signState(env.JWT_SECRET);
+export async function handleAuthVatsim(request: Request, env: Env): Promise<Response> {
+  const query = new URL(request.url).searchParams;
+  let desktop;
+  if (wantsDesktopLogin(query)) {
+    desktop = parseDesktopLogin({
+      port: query.get('desktop_port'), challenge: query.get('challenge'), nonce: query.get('nonce'),
+    });
+    if (!desktop) return new Response('Invalid desktop sign-in request', { status: 400 });
+  }
+  const state = await signState(env.JWT_SECRET, desktop ?? undefined);
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: env.VATSIM_CLIENT_ID,
@@ -26,9 +35,11 @@ export async function handleAuthCallback(request: Request, env: Env): Promise<Re
   }
 
   // Verify CSRF state
-  if (!state || !(await verifyState(state, env.JWT_SECRET))) {
+  const started = state ? await readState(state, env.JWT_SECRET) : null;
+  if (!started) {
     return Response.redirect(`${env.CLIENT_URL}?error=invalid_state`, 302);
   }
+  const { desktop } = started;
 
   try {
     const tokenRes = await fetch(`${env.VATSIM_AUTH_URL}/oauth/token`, {
@@ -55,12 +66,42 @@ export async function handleAuthCallback(request: Request, env: Env): Promise<Re
     const user = parseVatsimResponse(await userRes.json());
     if (!user) throw new Error('VATSIM sent missing or invalid user details');
 
+    if (desktop) {
+      // Back to the app that started this, with a code only it can use
+      const desktopCode = await signDesktopCode(user, desktop.challenge, env.JWT_SECRET);
+      return Response.redirect(desktopReturnUrl(desktop, { code: desktopCode }), 302);
+    }
+
     const token = await signToken(user, env.JWT_SECRET);
     return Response.redirect(`${env.CLIENT_URL}/auth/callback?token=${token}`, 302);
   } catch (err) {
     console.error('VATSIM OAuth error:', err);
+    if (desktop) return Response.redirect(desktopReturnUrl(desktop, { error: 'auth_failed' }), 302);
     return Response.redirect(`${env.CLIENT_URL}?error=auth_failed`, 302);
   }
+}
+
+/** The desktop app swaps its code and verifier for a session. Each code works once. */
+export async function handleDesktopExchange(request: Request, env: Env): Promise<Response> {
+  const headers = { ...corsHeaders(env.CLIENT_URL), 'Content-Type': 'application/json' };
+  const refuse = () => new Response(JSON.stringify({ error: 'Sign-in failed' }), { status: 401, headers });
+  if (request.method !== 'POST') return new Response(JSON.stringify({ error: 'Use POST' }), { status: 405, headers });
+
+  const { code, verifier } = (await request.json().catch(() => null) ?? {}) as { code?: unknown; verifier?: unknown };
+  if (typeof code !== 'string') return refuse();
+  let login;
+  try {
+    login = await verifyDesktopCode(code, env.JWT_SECRET);
+  } catch {
+    return refuse();
+  }
+  if (!(await matchesChallenge(verifier, login.challenge))) return refuse();
+
+  const lobby = env.LOBBY.get(env.LOBBY.idFromName('lobby'));
+  const firstUse = await lobby.fetch(`https://lobby/internal/use-once?id=${encodeURIComponent(login.jti)}`);
+  if (firstUse.status !== 204) return refuse();
+
+  return new Response(JSON.stringify({ token: await signToken(login.user, env.JWT_SECRET) }), { headers });
 }
 
 export async function handleAuthMe(request: Request, env: Env): Promise<Response> {

@@ -1,4 +1,4 @@
-import { handleAuthVatsim, handleAuthCallback, handleAuthMe } from './auth';
+import { handleAuthVatsim, handleAuthCallback, handleAuthMe, handleDesktopExchange } from './auth';
 import { handleCors, corsHeaders } from './utils/cors';
 import { verifyToken, signWsTicket, verifyWsTicket } from './utils/jwt';
 import { sectorAt } from './utils/sectors';
@@ -35,10 +35,13 @@ export default {
 
     // Auth routes
     if (url.pathname === '/auth/vatsim') {
-      return handleAuthVatsim(env);
+      return handleAuthVatsim(request, env);
     }
     if (url.pathname === '/auth/vatsim/callback') {
       return handleAuthCallback(request, env);
+    }
+    if (url.pathname === '/auth/desktop/exchange') {
+      return handleDesktopExchange(request, env);
     }
     if (url.pathname === '/auth/me') {
       return handleAuthMe(request, env);

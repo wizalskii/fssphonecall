@@ -150,6 +150,15 @@ export class LobbyDO extends DurableObject<Env> {
       return new Response(null, { status: banned ? 204 : 404 });
     }
 
+    if (url.pathname === '/internal/use-once') {
+      // Marks a one-time code as used. The alarm deletes the record after the code has expired.
+      const key = `ticket:${url.searchParams.get('id') ?? ''}`;
+      if (await this.ctx.storage.get<number>(key)) return new Response(null, { status: 409 });
+      await this.ctx.storage.put(key, Date.now() + 120_000);
+      await this.scheduleCleanup();
+      return new Response(null, { status: 204 });
+    }
+
     const user: ConnectionMeta['user'] = {
       cid: request.headers.get('X-User-CID') || '',
       // Number() instead of parseInt(), which would read "5abc" as 5. A missing rating becomes NaN and is refused.
