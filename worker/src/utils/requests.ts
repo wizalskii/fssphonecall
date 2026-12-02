@@ -1,4 +1,4 @@
-import { MAX_CALLSIGN_LENGTH, canControl } from '@fssphone/shared';
+import { MAX_CALLSIGN_LENGTH, MAX_LINES, canControl, cleanSectors } from '@fssphone/shared';
 import type { Call, ClientMessage, Controller, ErrorPayload } from '@fssphone/shared';
 
 type Fields = Record<string, unknown>;
@@ -13,6 +13,20 @@ export const MAX_SDP_LENGTH = 20_000;
 const isDescription = (value: unknown, type: 'offer' | 'answer') =>
   isObject(value) && value.type === type
   && typeof value.sdp === 'string' && value.sdp.length > 0 && value.sdp.length <= MAX_SDP_LENGTH;
+
+/** A VATSIM CID: digits only, no leading zero. */
+export const isCid = (value: unknown): value is string =>
+  typeof value === 'string' && /^[1-9][0-9]{0,9}$/.test(value);
+
+/** A pilot must wait this long after placing a call before placing another. */
+export const CALL_COOLDOWN_MS = 15_000;
+/** A pilot whose call was declined must wait this long before calling again. */
+export const DECLINE_COOLDOWN_MS = 60_000;
+
+/** Whole seconds until a pilot can call again, or 0 if they can call now. */
+export function cooldownLeft(allowedAt: number | undefined, now: number): number {
+  return allowedAt && allowedAt > now ? Math.ceil((allowedAt - now) / 1000) : 0;
+}
 
 /** Returns null for anything incomplete or unknown, so a bad message can't crash the handler. */
 export function parseClientMessage(text: string): ClientMessage | null {
@@ -35,7 +49,15 @@ export function parseClientMessage(text: string): ClientMessage | null {
       case 'call:answer':
       case 'call:reject':
       case 'call:hangup':
+      case 'call:hold':
+      case 'call:resume':
         return hasText(payload, 'callId');
+      case 'call:dial':
+        return isCid(payload.cid);
+      case 'phone:ready':
+        return typeof payload.ready === 'boolean';
+      case 'test:caller-id':
+        return payload.cid === null || isCid(payload.cid);
       case 'webrtc:offer':
       case 'webrtc:answer':
         return hasText(payload, 'callId', 'from', 'to') && isObject(payload.sdp);
@@ -78,6 +100,10 @@ export function checkRegistration(data: unknown, rating: unknown): ErrorPayload 
   if (cleanCallsign(callsign) === null) {
     return { code: 'registration_failed', message: `Callsign must be ${MAX_CALLSIGN_LENGTH} characters or fewer` };
   }
+  const sectors = (data as { sectors?: unknown }).sectors;
+  if (sectors !== undefined && cleanSectors(sectors) === null) {
+    return { code: 'registration_failed', message: 'Unknown sector' };
+  }
   return null;
 }
 
@@ -85,9 +111,10 @@ export function checkRegistration(data: unknown, rating: unknown): ErrorPayload 
 export function checkCallRequest(
   controller: Controller | undefined,
   pilotsCurrentCall: Call | undefined,
+  linesInUse = 0,
 ): ErrorPayload | null {
   if (!controller) return { code: 'unavailable', message: 'Controller not found' };
-  if (controller.status === 'busy') return { code: 'busy', message: 'Controller is busy' };
+  if (controller.status === 'busy' || linesInUse >= MAX_LINES) return { code: 'busy', message: 'Controller is busy' };
   if (pilotsCurrentCall) return { code: 'call_failed', message: 'You already have an active call' };
   return null;
 }

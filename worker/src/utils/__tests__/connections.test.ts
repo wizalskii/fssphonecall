@@ -65,8 +65,16 @@ describe('reconcile', () => {
   it('keeps a call when both people are still connected', () => {
     const result = reconcile([controller('a')], [call('1', 'a', 'pilot')], new Set(['conn-a', 'pilot']));
     expect(result.calls.map(c => c.id)).toEqual(['1']);
-    expect(result.controllers[0].status).toBe('busy');
+    expect(result.controllers[0].status).toBe('online');
     expect(result.brokenCalls).toEqual([]);
+  });
+
+  it('marks a controller busy only when every line is in use', () => {
+    const pilots = ['p1', 'p2', 'p3', 'p4'];
+    const calls = pilots.map((pilot, i) => call(String(i), 'a', pilot));
+    const live = new Set(['conn-a', ...pilots]);
+    expect(reconcile([controller('a', 'online')], calls.slice(0, 3), live).controllers[0].status).toBe('online');
+    expect(reconcile([controller('a', 'online')], calls, live).controllers[0].status).toBe('busy');
   });
 
   it('frees the controller if the pilot is gone', () => {

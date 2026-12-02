@@ -1,5 +1,6 @@
 import { signState, signToken, verifyState, verifyToken } from './utils/jwt';
 import { corsHeaders } from './utils/cors';
+import { isAdmin } from './utils/admin';
 import { parseVatsimResponse } from './utils/user';
 import type { Env } from './index';
 
@@ -75,7 +76,7 @@ export async function handleAuthMe(request: Request, env: Env): Promise<Response
 
   try {
     const user = await verifyToken(authHeader.slice(7), env.JWT_SECRET);
-    return new Response(JSON.stringify({ user }), {
+    return new Response(JSON.stringify({ user, admin: isAdmin(user.cid, env.ADMIN_CIDS) }), {
       headers: { ...headers, 'Content-Type': 'application/json' },
     });
   } catch {

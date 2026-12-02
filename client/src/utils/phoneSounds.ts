@@ -29,6 +29,49 @@ const OFFICE_RING: Pattern = {
 const RINGBACK: Pattern = { notes: [{ freqs: [440, 480], start: 0, length: 2 }], repeat: 6, volume: 0.08 };
 const BUSY: Pattern = { notes: [{ freqs: [480, 620], start: 0, length: 0.5 }], repeat: 1, volume: 0.08 };
 
+// A soft two-note chime for the pilot's phone
+const CELL_RING: Pattern = {
+  notes: [0, 0.5, 1.0].flatMap(offset => [
+    { freqs: [784], start: offset, length: 0.16 },
+    { freqs: [1047], start: offset + 0.18, length: 0.22 },
+  ]),
+  repeat: 3.2,
+  volume: 0.14,
+};
+// One short blip while already on a call
+const CALL_WAITING: Pattern = {
+  notes: [{ freqs: [440], start: 0, length: 0.25 }, { freqs: [440], start: 0.4, length: 0.25 }],
+  repeat: 8,
+  volume: 0.05,
+};
+
+// Hold music: a short original tune written here as note names and beats.
+const PITCH: Record<string, number> = {
+  C3: 130.81, F3: 174.61, G3: 196, A3: 220,
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440, C5: 523.25, D5: 587.33, E5: 659.25,
+};
+const BEAT = 0.34;
+const TUNE: Array<[note: string, beats: number]> = [
+  ['E4', 1], ['G4', 1], ['C5', 1.5], ['A4', 0.5], ['G4', 1], ['E4', 1], ['D4', 2],
+  ['F4', 1], ['A4', 1], ['D5', 1.5], ['C5', 0.5], ['A4', 1], ['G4', 1], ['E4', 2],
+  ['E4', 1], ['G4', 1], ['C5', 1.5], ['E5', 0.5], ['D5', 1], ['C5', 1], ['A4', 2],
+  ['G4', 1], ['A4', 0.5], ['G4', 0.5], ['E4', 1], ['D4', 1], ['C4', 3], ['', 1],
+];
+const BASS = ['C3', 'G3', 'F3', 'C3', 'C3', 'A3', 'G3', 'C3'];
+
+function holdMusic(): Pattern {
+  const notes: Note[] = [];
+  let beat = 0;
+  for (const [note, beats] of TUNE) {
+    if (note) notes.push({ freqs: [PITCH[note]], start: beat * BEAT, length: beats * BEAT * 0.92 });
+    beat += beats;
+  }
+  BASS.forEach((note, bar) => {
+    notes.push({ freqs: [PITCH[note]], start: bar * 4 * BEAT, length: 3.6 * BEAT });
+  });
+  return { notes, repeat: beat * BEAT, volume: 0.07 };
+}
+
 const KEY_ROWS = [697, 770, 852, 941];
 const KEY_COLUMNS = [1209, 1336, 1477];
 const KEYS = '123456789*0#';
@@ -89,6 +132,9 @@ function loop(pattern: Pattern): void {
 export const startOfficeRing = () => loop(OFFICE_RING);
 export const startRingback = () => loop(RINGBACK);
 export const startBusyTone = () => loop(BUSY);
+export const startCellRing = () => loop(CELL_RING);
+export const startCallWaiting = () => loop(CALL_WAITING);
+export const startHoldMusic = () => loop(holdMusic());
 
 export function stopTones(): void {
   stopCurrent?.();

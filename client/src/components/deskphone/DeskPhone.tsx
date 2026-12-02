@@ -1,81 +1,205 @@
+import { useSyncExternalStore } from 'react';
+import { MAX_LINES, SECTOR_IDS, coverage, parseSectors, sectorOfPosition } from '@fssphone/shared';
 import type { useControllerPhone } from '../../hooks/useControllerPhone';
+import { useClock } from '../../hooks/useClock';
+import { getControllers, subscribeToControllers } from '../../services/controllerDirectory';
+import socketService from '../../services/socketService';
+import { isLineTalking, selectedLine, type DeskLine } from '../../utils/callState';
 import Handset from './Handset';
 import Keypad from './Keypad';
-import PhoneScreen from './PhoneScreen';
+import PhoneScreen, { lineStatus } from './PhoneScreen';
 import Softkeys, { type Softkey } from './Softkeys';
 
 interface DeskPhoneProps {
   phone: ReturnType<typeof useControllerPhone>;
   position: string;
   onPositionChange: (position: string) => void;
+  /** Sectors typed by the controller. Blank means the one in the position name. */
+  sectors: string;
+  onSectorsChange: (sectors: string) => void;
   alert: string | null;
 }
 
-export default function DeskPhone({ phone, position, onPositionChange, alert }: DeskPhoneProps) {
+type Lamp = 'off' | 'green' | 'amber' | 'red';
+
+function lineLamp(line: DeskLine | undefined): { lamp: Lamp; flash: boolean } {
+  if (!line) return { lamp: 'off', flash: false };
+  if (line.phase === 'incoming') return { lamp: 'amber', flash: true };
+  if (line.held) return { lamp: 'red', flash: true };
+  return { lamp: 'green', flash: false };
+}
+
+/** What the idle screen says this position is working, counting sectors it covers for others. */
+function coverageText(mine: string[], staffed: string[]): string {
+  if (mine.length === 0) return '';
+  const covered = coverage(mine, staffed);
+  if (covered.length === SECTOR_IDS.length) return 'Working all ZLC sectors';
+  return `Working ${covered.length === 1 ? 'sector' : 'sectors'} ${covered.join(' ')}`;
+}
+
+export default function DeskPhone({ phone, position, onPositionChange, sectors, onSectorsChange, alert }: DeskPhoneProps) {
   const { state, voice, isConnected } = phone;
-  const { phase } = state;
-  const ringing = phase === 'incoming';
-  const talking = phase === 'connecting' || phase === 'connected';
-  const canGoOnline = isConnected && position.trim() !== '';
+  const { phase, lines, view, recents, recentIndex, dial, dialing } = state;
+  const now = useClock();
 
-  const goOnline = () => { if (canGoOnline) phone.goOnline(position); };
-  const goOffline: Softkey = { label: 'Go Offline', onPress: phone.goOffline };
+  const line = selectedLine(state);
+  const ringing = lines.some(each => each.phase === 'incoming');
+  const lifted = lines.some(each => each.phase !== 'incoming' && !each.held);
+  const online = phase === 'ready';
+  const typed = parseSectors(sectors);
+  const autoSector = sectorOfPosition(position);
+  const canGoOnline = isConnected && position.trim() !== '' && typed.unknown.length === 0;
+  const controllers = useSyncExternalStore(subscribeToControllers, getControllers);
+  const me = online ? controllers.find(c => c.connectionId === socketService.connectionId) : undefined;
+  const working = coverageText(me?.sectors ?? [], controllers.flatMap(c => c.sectors ?? []));
+  const lastCaller = recents.find(recent => !recent.outbound) ?? recents[0];
+  const chosenRecent = recents[recentIndex];
+
+  const goOnline = () => { if (canGoOnline) phone.goOnline(position, sectors.trim() ? typed.sectors : null); };
   const end: Softkey = { label: 'End', onPress: phone.hangUp };
-  const softkeys: Softkey[] = {
-    offline: [{ label: 'Go Online', onPress: goOnline, disabled: !canGoOnline }],
-    registering: [{ label: 'Cancel', onPress: phone.goOffline }],
-    ready: [goOffline],
-    incoming: [{ label: 'Answer', onPress: phone.answer }, { label: 'Decline', onPress: phone.decline }],
-    answering: [end],
-    connecting: [end],
-    connected: [end],
-  }[phase];
+  const recentsKey: Softkey = { label: 'Recents', onPress: phone.showRecents };
 
-  const line = ringing ? 'ringing' : state.call ? 'active' : phase === 'ready' ? 'idle' : 'off';
+  let softkeys: Softkey[];
+  if (phase === 'offline') softkeys = [{ label: 'Go Online', onPress: goOnline, disabled: !canGoOnline }];
+  else if (phase === 'registering') softkeys = [{ label: 'Cancel', onPress: phone.goOffline }];
+  else if (view === 'recents') {
+    softkeys = [
+      { label: 'Call', onPress: () => chosenRecent && phone.dial(chosenRecent.cid), disabled: !chosenRecent },
+      { label: 'Exit', onPress: phone.showLines },
+    ];
+  } else if (dial || dialing) {
+    softkeys = [
+      { label: 'Call', onPress: () => phone.dial(dial), disabled: !dial || Boolean(dialing) },
+      { label: 'Delete', onPress: phone.backspace, disabled: !dial },
+    ];
+  } else if (!line) softkeys = [recentsKey];
+  else if (line.phase === 'incoming') {
+    softkeys = [{ label: 'Answer', onPress: () => void phone.answer(line.id) }, { label: 'Decline', onPress: phone.decline }];
+  } else if (line.held) softkeys = [{ label: 'Resume', onPress: () => phone.resume(line.id) }, end, recentsKey];
+  else if (isLineTalking(line)) softkeys = [{ label: 'Hold', onPress: phone.hold }, end, recentsKey];
+  else softkeys = [end];
+
+  const features: Array<{ label: string; onPress: () => void; disabled: boolean }> = [
+    { label: 'Recents', onPress: phone.showRecents, disabled: !online },
+    { label: 'Call back', onPress: () => lastCaller && phone.dial(lastCaller.cid), disabled: !online || !lastCaller },
+    { label: '', onPress: () => {}, disabled: true },
+    { label: online ? 'Sign off' : '', onPress: phone.goOffline, disabled: !online },
+  ];
+
+  /** Up and down move through recent calls, or through the calls on the phone. */
+  const move = (step: number) => {
+    if (view === 'recents') {
+      phone.moveRecent(step);
+      return;
+    }
+    if (lines.length === 0) return;
+    const index = lines.findIndex(each => each.id === state.selectedId);
+    const next = lines[(index + step + lines.length) % lines.length];
+    // Selecting never answers or resumes a call; the Select key does that
+    if (next && next.id !== state.selectedId) phone.select(next.id);
+  };
+  const select = () => {
+    if (view === 'recents') {
+      if (chosenRecent) phone.dial(chosenRecent.cid);
+    } else if (dial) phone.dial(dial);
+    else if (line) phone.pressLine(line.id);
+  };
+  const back = () => {
+    if (view === 'recents') phone.showLines();
+    else phone.backspace();
+  };
 
   return (
     <div className="desk-phone">
-      <Handset phase={phase} onAnswer={phone.answer} onHangUp={phone.hangUp} />
+      <Handset ringing={ringing} lifted={lifted} onAnswer={() => void phone.answer()} onHangUp={phone.hangUp} />
 
       <div className="desk-body">
         <div className="desk-brand">
           <span>vFSS</span>
-          <span className={`desk-light ${ringing ? 'desk-flash desk-light-on' : ''}`} aria-hidden="true" />
+          <small>Flight Service</small>
         </div>
 
         <div className="desk-display">
-          <div className="desk-display-glass">
+          <div className="desk-side desk-side-left">
+            {features.map((feature, i) => (
+              <button key={i} type="button" className="desk-side-key" disabled={feature.disabled}
+                aria-label={feature.label || `Unused key ${i + 1}`} aria-hidden={feature.label ? undefined : true}
+                tabIndex={feature.label ? undefined : -1} onClick={feature.onPress}>
+                <span className="desk-led" />
+              </button>
+            ))}
+          </div>
+
+          <div className="desk-glass">
             <PhoneScreen
               state={state}
+              now={now}
               isConnected={isConnected}
               isMuted={voice.isMuted}
               audioBlocked={voice.audioBlocked}
               alert={alert}
               position={position}
+              featureLabels={features.map(feature => feature.label)}
               onPositionChange={onPositionChange}
+              sectors={sectors}
+              sectorsHint={typed.unknown.length > 0 ? `Unknown sector: ${typed.unknown.join(' ')}` : autoSector ? `Auto: ${autoSector}` : 'Auto: none'}
+              sectorsInvalid={typed.unknown.length > 0}
+              working={working}
+              onSectorsChange={onSectorsChange}
               onSubmit={goOnline}
               onEnableAudio={voice.playRemoteAudio}
             />
             <Softkeys keys={softkeys} />
           </div>
-          <button type="button" className="desk-line" disabled={!ringing} onClick={phone.answer}
-            aria-label={ringing ? 'Line 1, ringing. Answer' : `Line 1, ${line}`}>
-            <span className={`desk-line-light desk-line-${line} ${ringing ? 'desk-flash' : ''}`} />
-            Line 1
-          </button>
+
+          <div className="desk-side desk-side-right">
+            {Array.from({ length: MAX_LINES }, (_, i) => {
+              const each = lines[i];
+              const { lamp, flash } = lineLamp(each);
+              return (
+                <button key={i} type="button" className="desk-side-key" disabled={!each}
+                  aria-label={each ? `Call ${i + 1}, CID ${each.cid}, ${lineStatus(each)}` : `Call ${i + 1}, empty`}
+                  onClick={() => each && phone.pressLine(each.id)}>
+                  <span className={`desk-led desk-led-${lamp} ${flash ? 'desk-flash' : ''}`} />
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="desk-controls">
-          <Keypad />
-          <div className="desk-side-keys">
-            <button type="button" className="desk-key desk-mute" aria-label="Mute" aria-pressed={voice.isMuted}
-              disabled={!talking} onClick={voice.toggleMute}>
-              Mute
+          <div className="desk-nav-row">
+            <button type="button" className="desk-key desk-oval" onClick={back} disabled={!online}>Back</button>
+            <div className="desk-nav" role="group" aria-label="Navigation">
+              <button type="button" className="desk-nav-up" aria-label="Up" disabled={!online} onClick={() => move(-1)} />
+              <button type="button" className="desk-nav-select" aria-label="Select" disabled={!online} onClick={select} />
+              <button type="button" className="desk-nav-down" aria-label="Down" disabled={!online} onClick={() => move(1)} />
+            </div>
+            <button type="button" className="desk-key desk-oval desk-release" onClick={phone.hangUp}
+              disabled={!line || line.phase === 'incoming'}>
+              End
             </button>
+          </div>
+
+          <div className="desk-lower">
             <div className="desk-volume" role="group" aria-label={`Volume ${Math.round(voice.volume * 100)}%`}>
               <button type="button" className="desk-key" aria-label="Volume down" onClick={() => phone.changeVolume(-0.1)}>−</button>
               <span aria-hidden="true">Vol {Math.round(voice.volume * 10)}</span>
               <button type="button" className="desk-key" aria-label="Volume up" onClick={() => phone.changeVolume(0.1)}>+</button>
+            </div>
+
+            <Keypad onKey={phone.pressKey} />
+
+            <div className="desk-function-keys">
+              <button type="button" className="desk-key desk-oval" aria-pressed={Boolean(line?.held)}
+                disabled={!line || (!line.held && !isLineTalking(line))}
+                onClick={() => (line?.held ? phone.resume(line.id) : phone.hold())}>
+                Hold
+              </button>
+              <button type="button" className="desk-key desk-oval desk-mute" aria-label="Mute" aria-pressed={voice.isMuted}
+                disabled={!lifted} onClick={voice.toggleMute}>
+                Mute
+              </button>
             </div>
           </div>
         </div>

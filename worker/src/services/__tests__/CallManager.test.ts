@@ -9,66 +9,65 @@ describe('CallManager', () => {
   });
 
   it('creates a call with ringing status', () => {
-    const call = cm.create('pilot-1', '1234567', 'ctrl-conn-1', {
-      controllerId: 'ctrl-1',
-      pilotCallsign: 'N12345',
-    });
+    const call = cm.create({ connectionId: 'pilot-1', cid: '1234567' }, { id: 'ctrl-1', connectionId: 'ctrl-conn-1' });
     expect(call.id).toBeTruthy();
     expect(call.status).toBe('ringing');
     expect(call.pilotConnectionId).toBe('pilot-1');
     expect(call.pilotCid).toBe('1234567');
-    expect(call.pilotCallsign).toBe('CID 1234567'); // client-sent callsign is ignored
+    expect(call.pilotCallsign).toBe('CID 1234567');
+    expect(call.direction).toBe('inbound');
+    expect(call.testCid).toBeUndefined();
     expect(call.controllerId).toBe('ctrl-1');
     expect(call.controllerConnectionId).toBe('ctrl-conn-1');
     expect(call.createdAt).toBeTypeOf('number');
   });
 
   it('finds a call by id', () => {
-    const call = cm.create('p1', 'cid1', 'c1', { controllerId: 'ctrl1', pilotCallsign: 'N1' });
+    const call = cm.create({ connectionId: 'p1', cid: 'cid1' }, { id: 'ctrl1', connectionId: 'c1' });
     expect(cm.findById(call.id)).toBe(call);
     expect(cm.findById('nonexistent')).toBeUndefined();
   });
 
   it('finds active call by pilot connection', () => {
-    const call = cm.create('p1', 'cid1', 'c1', { controllerId: 'ctrl1', pilotCallsign: 'N1' });
+    const call = cm.create({ connectionId: 'p1', cid: 'cid1' }, { id: 'ctrl1', connectionId: 'c1' });
     expect(cm.findByPilot('p1')).toBe(call);
     expect(cm.findByPilot('unknown')).toBeUndefined();
   });
 
   it('ignores ended calls when finding by pilot', () => {
-    const call = cm.create('p1', 'cid1', 'c1', { controllerId: 'ctrl1', pilotCallsign: 'N1' });
+    const call = cm.create({ connectionId: 'p1', cid: 'cid1' }, { id: 'ctrl1', connectionId: 'c1' });
     cm.end(call.id);
     expect(cm.findByPilot('p1')).toBeUndefined();
   });
 
   it('finds active call by controller id', () => {
-    const call = cm.create('p1', 'cid1', 'c1', { controllerId: 'ctrl1', pilotCallsign: 'N1' });
-    expect(cm.findByController('ctrl1')).toBe(call);
-    expect(cm.findByController('unknown')).toBeUndefined();
+    const call = cm.create({ connectionId: 'p1', cid: 'cid1' }, { id: 'ctrl1', connectionId: 'c1' });
+    expect(cm.findAllByController('ctrl1')).toEqual([call]);
+    expect(cm.findAllByController('unknown')).toEqual([]);
   });
 
   it('ignores ended calls when finding by controller', () => {
-    const call = cm.create('p1', 'cid1', 'c1', { controllerId: 'ctrl1', pilotCallsign: 'N1' });
+    const call = cm.create({ connectionId: 'p1', cid: 'cid1' }, { id: 'ctrl1', connectionId: 'c1' });
     cm.end(call.id);
-    expect(cm.findByController('ctrl1')).toBeUndefined();
+    expect(cm.findAllByController('ctrl1')).toEqual([]);
   });
 
   it('updates call status', () => {
-    const call = cm.create('p1', 'cid1', 'c1', { controllerId: 'ctrl1', pilotCallsign: 'N1' });
+    const call = cm.create({ connectionId: 'p1', cid: 'cid1' }, { id: 'ctrl1', connectionId: 'c1' });
     expect(cm.updateStatus(call.id, 'active')?.status).toBe('active');
     expect(cm.updateStatus('nonexistent', 'active')).toBeUndefined();
   });
 
   it('ends a call and removes it', () => {
-    const call = cm.create('p1', 'cid1', 'c1', { controllerId: 'ctrl1', pilotCallsign: 'N1' });
+    const call = cm.create({ connectionId: 'p1', cid: 'cid1' }, { id: 'ctrl1', connectionId: 'c1' });
     const ended = cm.end(call.id);
     expect(ended?.status).toBe('ended');
     expect(cm.findById(call.id)).toBeUndefined();
   });
 
   it('getActive returns only non-ended calls', () => {
-    const c1 = cm.create('p1', 'cid1', 'c1', { controllerId: 'ctrl1', pilotCallsign: 'N1' });
-    const c2 = cm.create('p2', 'cid2', 'c2', { controllerId: 'ctrl2', pilotCallsign: 'N2' });
+    const c1 = cm.create({ connectionId: 'p1', cid: 'cid1' }, { id: 'ctrl1', connectionId: 'c1' });
+    const c2 = cm.create({ connectionId: 'p2', cid: 'cid2' }, { id: 'ctrl2', connectionId: 'c2' });
     cm.end(c1.id);
     const active = cm.getActive();
     expect(active).toHaveLength(1);
@@ -105,7 +104,7 @@ describe('CallManager', () => {
       createdAt: Date.now(),
     });
     expect(cm.findByPilot('p1')).toBeDefined();
-    expect(cm.findByController('ctrl1')).toBeDefined();
+    expect(cm.findAllByController('ctrl1')).toHaveLength(1);
   });
 
   it('restored call appears in getActive', () => {
@@ -156,9 +155,27 @@ describe('CallManager', () => {
   });
 
   it('uses the login CID when no callsign is sent', () => {
-    const call = cm.create('p1', '7654321', 'c1', { controllerId: 'ctrl1' });
+    const call = cm.create({ connectionId: 'p1', cid: '7654321' }, { id: 'ctrl1', connectionId: 'c1' });
     expect(call.pilotCid).toBe('7654321');
     expect(call.pilotCallsign).toBe('CID 7654321');
+  });
+
+  it('lists every line a controller has in use, oldest first', () => {
+    const ctrl = { id: 'ctrl1', connectionId: 'c1' };
+    const first = cm.create({ connectionId: 'p1', cid: '1' }, ctrl);
+    const second = cm.create({ connectionId: 'p2', cid: '2' }, ctrl);
+    const third = cm.create({ connectionId: 'p3', cid: '3' }, ctrl);
+    first.createdAt = 1;
+    second.createdAt = 3;
+    third.createdAt = 2;
+    cm.updateStatus(first.id, 'held');
+    cm.create({ connectionId: 'p4', cid: '4' }, { id: 'ctrl2', connectionId: 'c2' });
+    expect(cm.findAllByController('ctrl1').map(c => c.id)).toEqual([first.id, third.id, second.id]);
+  });
+
+  it('marks a callback and a chosen caller ID', () => {
+    const call = cm.create({ connectionId: 'p1', cid: '7', testCid: true }, { id: 'ctrl1', connectionId: 'c1' }, 'outbound');
+    expect(call).toMatchObject({ direction: 'outbound', testCid: true, status: 'ringing' });
   });
 
   it('replaces the typed callsign on older saved calls', () => {

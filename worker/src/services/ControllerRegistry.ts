@@ -1,4 +1,12 @@
-import type { Controller, ControllerRegistration } from '@fssphone/shared';
+import { cleanSectors, sectorOfPosition, type Controller, type ControllerRegistration } from '@fssphone/shared';
+
+/** The sectors a sign-on is for: the controller's own choice, or else the one in the position name. */
+export function sectorsFor(data: ControllerRegistration): string[] {
+  const chosen = data.sectors === undefined ? null : cleanSectors(data.sectors);
+  if (chosen) return chosen;
+  const sector = sectorOfPosition(data.callsign);
+  return sector ? [sector] : [];
+}
 
 export class ControllerRegistry {
   private controllers: Map<string, Controller> = new Map();
@@ -10,6 +18,7 @@ export class ControllerRegistry {
       connectionId,
       callsign: data.callsign,
       status: 'online',
+      sectors: sectorsFor(data),
     };
     this.controllers.set(controller.id, controller);
     return controller;
@@ -18,7 +27,8 @@ export class ControllerRegistry {
   /** Copies only known fields, so names saved by older versions are dropped. */
   restore(saved: Controller): Controller {
     const { id, cid, connectionId, callsign, status } = saved;
-    const controller: Controller = { id, cid, connectionId, callsign, status };
+    const sectors = cleanSectors(saved.sectors) ?? sectorsFor({ callsign });
+    const controller: Controller = { id, cid, connectionId, callsign, status, sectors };
     this.controllers.set(id, controller);
     return controller;
   }

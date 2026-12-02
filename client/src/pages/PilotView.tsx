@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import CallScreen from '../components/cellphone/CallScreen';
 import ContactCard from '../components/cellphone/ContactCard';
@@ -8,13 +8,18 @@ import PhoneFrame from '../components/cellphone/PhoneFrame';
 import PageFooter from '../components/common/PageFooter';
 import { usePilotCall } from '../hooks/usePilotCall';
 import { useVatsimStatus } from '../hooks/useVatsimStatus';
+import socketService, { getTestCallerId } from '../services/socketService';
+import { suggestedContactId } from '../utils/contacts';
 import '../components/common/phonePage.css';
 import '../components/cellphone/cellphone.css';
 
 export default function PilotView() {
   const navigate = useNavigate();
-  const { status } = useVatsimStatus();
-  const { isConnected, contacts, state, voice, call, hangUp } = usePilotCall();
+  const { isConnected, controllers, contacts, state, voice, call, answer, hangUp } = usePilotCall();
+
+  // A tester's caller ID also decides whose position is looked up
+  const { status } = useVatsimStatus(isConnected && socketService.allowsTestCallerId ? getTestCallerId() : undefined);
+  const suggestedId = useMemo(() => suggestedContactId(controllers, status?.sector), [controllers, status?.sector]);
 
   const [app, setApp] = useState<'home' | 'contacts'>('home');
   const [query, setQuery] = useState('');
@@ -45,6 +50,7 @@ export default function PilotView() {
             audioBlocked={voice.audioBlocked}
             onToggleMute={voice.toggleMute}
             onEnableAudio={voice.playRemoteAudio}
+            onAnswer={answer}
             onEnd={hangUp}
           />
         ) : app === 'home' ? (
@@ -52,7 +58,7 @@ export default function PilotView() {
         ) : selected ? (
           <ContactCard contact={selected} onBack={() => setSelectedId(null)} onCall={() => call(selected)} />
         ) : (
-          <ContactsApp contacts={contacts} query={query} onSearch={setQuery} onSelect={c => setSelectedId(c.id)} />
+          <ContactsApp contacts={contacts} suggested={contacts.find(c => c.id === suggestedId)} query={query} onSearch={setQuery} onSelect={c => setSelectedId(c.id)} />
         )}
       </PhoneFrame>
       <PageFooter />

@@ -1,6 +1,8 @@
 import { handleAuthVatsim, handleAuthCallback, handleAuthMe } from './auth';
 import { handleCors, corsHeaders } from './utils/cors';
 import { verifyToken, signWsTicket, verifyWsTicket } from './utils/jwt';
+import { sectorAt } from './utils/sectors';
+import { isAdmin } from './utils/admin';
 export { LobbyDO } from './lobby';
 
 export interface Env {
@@ -17,6 +19,10 @@ export interface Env {
   REALTIME_APP_ID?: string;
   REALTIME_APP_SECRET?: string;
   REQUIRE_VATSIM_CONNECTION: string;
+  /** 'true' lets testers choose the caller ID shown to controllers. Turn off for real operations. */
+  ALLOW_TEST_CALLER_ID?: string;
+  /** Comma-separated CIDs that can see the activity log and manage bans. */
+  ADMIN_CIDS?: string;
 }
 
 export default {
@@ -96,6 +102,14 @@ export default {
       }
       try {
         const user = await verifyToken(authHeader.slice(7), env.JWT_SECRET);
+        const lobby = env.LOBBY.get(env.LOBBY.idFromName('lobby'));
+        const banned = await lobby.fetch(`https://lobby/internal/banned?cid=${encodeURIComponent(user.cid)}`);
+        if (banned.status !== 404) {
+          return new Response(JSON.stringify({ error: 'blocked' }), {
+            status: 403,
+            headers: { ...corsHeaders(env.CLIENT_URL), 'Content-Type': 'application/json' },
+          });
+        }
         const ticket = await signWsTicket(user, env.JWT_SECRET);
         return new Response(JSON.stringify({ ticket }), {
           headers: { ...corsHeaders(env.CLIENT_URL), 'Content-Type': 'application/json' },
@@ -103,6 +117,30 @@ export default {
       } catch {
         return new Response('Invalid token', { status: 401, headers: corsHeaders(env.CLIENT_URL) });
       }
+    }
+
+    // Activity log and bans. The lobby trusts X-Admin-CID, so it is only ever set here, after both checks.
+    if (url.pathname.startsWith('/admin/')) {
+      const json = { ...corsHeaders(env.CLIENT_URL), 'Content-Type': 'application/json' };
+      const authHeader = request.headers.get('Authorization');
+      let cid: string;
+      try {
+        if (!authHeader?.startsWith('Bearer ')) throw new Error('No token');
+        ({ cid } = await verifyToken(authHeader.slice(7), env.JWT_SECRET));
+      } catch {
+        return new Response(JSON.stringify({ error: 'Not signed in' }), { status: 401, headers: json });
+      }
+      if (!isAdmin(cid, env.ADMIN_CIDS)) {
+        return new Response(JSON.stringify({ error: 'Not allowed' }), { status: 403, headers: json });
+      }
+      const lobby = env.LOBBY.get(env.LOBBY.idFromName('lobby'));
+      const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+      const res = await lobby.fetch(new Request(`https://lobby${url.pathname}${url.search}`, {
+        method: request.method,
+        headers: { 'X-Admin-CID': cid, 'Content-Type': 'application/json' },
+        body: hasBody ? await request.text() : undefined,
+      }));
+      return new Response(res.body, { status: res.status, headers: json });
     }
 
     // VATSIM online status lookup
@@ -146,7 +184,14 @@ export default {
         }
 
         const data = await dataRes.json() as {
-          pilots: { cid: number; callsign: string }[];
+          pilots: {
+            cid: number;
+            callsign: string;
+            latitude?: number;
+            longitude?: number;
+            altitude?: number;
+            flight_plan?: { aircraft_short?: string; departure?: string; arrival?: string } | null;
+          }[];
           controllers: { cid: number; callsign: string; frequency: string; facility: number }[];
           atis: { cid: number; callsign: string; frequency: string }[];
         };
@@ -159,6 +204,10 @@ export default {
             type: 'pilot',
             callsign: pilot.callsign,
             frequency: null,
+            aircraft: pilot.flight_plan?.aircraft_short || null,
+            departure: pilot.flight_plan?.departure || null,
+            arrival: pilot.flight_plan?.arrival || null,
+            sector: sectorAt(pilot.latitude, pilot.longitude, pilot.altitude),
             requireConnection: env.REQUIRE_VATSIM_CONNECTION === 'true',
           }), {
             headers: { ...corsHeaders(env.CLIENT_URL), 'Content-Type': 'application/json' },

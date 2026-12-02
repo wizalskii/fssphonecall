@@ -1,9 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import type { Controller } from '@fssphone/shared';
-import { groupContacts, initials, searchContacts, toContacts } from '../contacts';
+import { groupContacts, initials, searchContacts, suggestedContactId, toContacts } from '../contacts';
 
 const controller = (id: string, callsign: string, status: Controller['status'] = 'online'): Controller =>
   ({ id, callsign, status, cid: `cid-${id}`, connectionId: `conn-${id}` });
+
+describe('suggested contact', () => {
+  const center = (id: string, sectors: string[]): Controller => ({ ...controller(id, 'SLC_' + id + '_CTR'), sectors });
+
+  it('suggests the lone center position anywhere in ZLC', () => {
+    const only = [controller('radio', 'Seattle Radio'), center('44', ['44'])];
+    for (const sector of ['03', '15', '33', '47']) expect(suggestedContactId(only, sector)).toBe('44');
+  });
+
+  it('suggests the closest position that is on', () => {
+    const staffed = [center('44', ['44']), center('04', ['04']), center('18', ['18'])];
+    expect(suggestedContactId(staffed, '07')).toBe('18');
+    expect(suggestedContactId(staffed, '03')).toBe('04');
+    expect(suggestedContactId(staffed, '33')).toBe('44');
+  });
+
+  it('follows sectors a controller chose by hand', () => {
+    expect(suggestedContactId([center('44', ['44']), controller('x', 'Desk 2'), center('combined', ['03', '04'])], '03')).toBe('combined');
+  });
+
+  it('suggests nobody without a sector or a covering position', () => {
+    const staffed = [controller('radio', 'Seattle Radio'), center('04', ['04'])];
+    expect(suggestedContactId(staffed, null)).toBeNull();
+    expect(suggestedContactId(staffed, undefined)).toBeNull();
+    expect(suggestedContactId(staffed, '33')).toBeNull();
+    expect(suggestedContactId([], '03')).toBeNull();
+  });
+});
 
 describe('contacts', () => {
   it('includes controllers on a call and exposes only an id and position name', () => {

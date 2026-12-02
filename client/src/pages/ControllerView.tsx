@@ -10,6 +10,7 @@ export default function ControllerView() {
   const { status } = useVatsimStatus();
   const phone = useControllerPhone();
   const [position, setPosition] = useState('');
+  const [sectors, setSectors] = useState('');
 
   // Fill in the position from VATSIM, but don't replace anything already entered
   useEffect(() => {
@@ -25,10 +26,11 @@ export default function ControllerView() {
         phone={phone}
         position={position}
         onPositionChange={setPosition}
+        sectors={sectors}
+        onSectorsChange={setSectors}
         alert={status?.requireConnection && !status.online ? 'Not connected to the VATSIM network' : null}
       />
       <PageFooter />
-      <audio ref={phone.voice.audioRef} autoPlay />
     </main>
   );
 }

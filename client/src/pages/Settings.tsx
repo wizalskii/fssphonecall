@@ -6,6 +6,7 @@ import {
   getDesktopVersion,
   checkForDesktopUpdate,
 } from '../services/desktop';
+import socketService, { getTestCallerId } from '../services/socketService';
 
 function getSettingSync(key: string): string | null {
   return localStorage.getItem(key);
@@ -37,6 +38,21 @@ export default function Settings() {
   // Speaker test state
   const [speakerTesting, setSpeakerTesting] = useState(false);
   const speakerTestRef = useRef<AudioContext | null>(null);
+
+  // Caller ID for testing. Only offered when the server allows it.
+  const [testCallerIdAllowed, setTestCallerIdAllowed] = useState(socketService.allowsTestCallerId);
+  const [testCid, setTestCid] = useState(getTestCallerId);
+  const testCidValid = testCid === '' || /^[1-9][0-9]{0,9}$/.test(testCid);
+
+  useEffect(() => socketService.onConnectionChange(() => {
+    setTestCallerIdAllowed(socketService.allowsTestCallerId);
+  }), []);
+
+  const handleTestCidChange = useCallback((value: string) => {
+    const digits = value.replace(/[^0-9]/g, '').slice(0, 10);
+    setTestCid(digits);
+    if (digits === '' || /^[1-9][0-9]{0,9}$/.test(digits)) socketService.setTestCallerId(digits);
+  }, []);
 
   // Version & update check
   const [version, setVersion] = useState('Web');
@@ -270,6 +286,27 @@ export default function Settings() {
               {speakerTesting ? 'PLAYING TONE...' : 'TEST SPEAKERS'}
             </button>
           </div>
+
+          {testCallerIdAllowed && (
+            <div className="mb-5">
+              <label htmlFor="test-caller-id" className="panel-label mb-2 block">Test caller ID</label>
+              <input
+                id="test-caller-id"
+                value={testCid}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="Your own CID"
+                aria-invalid={!testCidValid}
+                onChange={e => handleTestCidChange(e.target.value)}
+                className="panel-input w-full px-3 py-2 text-sm mb-2"
+              />
+              <div className="lcd-display p-2">
+                <span className="lcd-text lcd-dim text-xs">
+                  For testing only. Controllers see this CID instead of yours, marked as a test ID. Leave empty to use your own.
+                </span>
+              </div>
+            </div>
+          )}
 
           {/* About */}
           <div className="mb-5">

@@ -1,10 +1,13 @@
-import type { Controller } from '@fssphone/shared';
+import { coveringSector, type Controller } from '@fssphone/shared';
 
 /** What the pilot's phone knows about a contact. Status and CID are left out on purpose. */
 export interface Contact {
   id: string;
   name: string;
 }
+
+/** The name the pilot's phone shows for every call, whichever position is on the other end. */
+export const CALL_DISPLAY_NAME = 'ZLC FLIGHT DATA';
 
 export interface ContactSection {
   letter: string;
@@ -15,6 +18,20 @@ export function toContacts(controllers: Controller[]): Contact[] {
   return controllers
     .map(c => ({ id: c.id, name: c.callsign.trim() }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
+}
+
+/**
+ * The controller working the pilot's sector, following the top-down order, so a lone
+ * SLC_44_CTR is suggested everywhere in ZLC. Null if the sector is unknown or nobody covers it.
+ */
+export function suggestedContactId(controllers: Controller[], sector: string | null | undefined): string | null {
+  if (!sector) return null;
+  const covering = coveringSector(sector, controllers.flatMap(c => c.sectors ?? []));
+  if (!covering) return null;
+  const working = controllers
+    .filter(c => c.sectors?.includes(covering))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  return working[0]?.id ?? null;
 }
 
 export function searchContacts(contacts: Contact[], query: string): Contact[] {

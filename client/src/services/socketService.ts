@@ -1,4 +1,4 @@
-import type { ClientMessage, ServerMessage } from '@fssphone/shared';
+import type { ClientMessage, ServerMessage, Welcome } from '@fssphone/shared';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
 
@@ -14,6 +14,17 @@ const QUIET_MS = 5_000;
 const MIN_RETRY_MS = 500;
 const MAX_RETRY_MS = 30_000;
 const MIN_WAKE_GAP_MS = 2_000;
+
+const TEST_CALLER_ID_KEY = 'fssphone_test_cid';
+
+/** A caller ID saved for testing. Only used when the server allows it. */
+export function getTestCallerId(): string {
+  try {
+    return localStorage.getItem(TEST_CALLER_ID_KEY) || '';
+  } catch {
+    return '';
+  }
+}
 
 type MessageHandler = (payload: unknown) => void;
 type Timer = ReturnType<typeof setTimeout>;
@@ -36,8 +47,10 @@ export class WebSocketService {
   private listeners: Map<string, Set<MessageHandler>> = new Map();
   private token: string | null = null;
   private _connectionId: string | null = null;
+  private _allowsTestCallerId = false;
   private connectListeners = new Set<(connected: boolean) => void>();
   private expiredListeners = new Set<() => void>();
+  private blockedListeners = new Set<() => void>();
 
   /**
    * Identifies this page, so the server can replace its old connection right away
@@ -64,6 +77,18 @@ export class WebSocketService {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') this.wake();
     });
+  }
+
+  /** The server lets testers choose the caller ID that controllers see. */
+  get allowsTestCallerId(): boolean {
+    return this._allowsTestCallerId;
+  }
+
+  /** Saves a caller ID for testing, or clears it with an empty value, and tells the server. */
+  setTestCallerId(cid: string): void {
+    if (cid) localStorage.setItem(TEST_CALLER_ID_KEY, cid);
+    else localStorage.removeItem(TEST_CALLER_ID_KEY);
+    if (this._allowsTestCallerId) this.send({ type: 'test:caller-id', payload: { cid: cid || null } });
   }
 
   get connectionId(): string | null {
@@ -120,6 +145,12 @@ export class WebSocketService {
     return () => { this.connectListeners.delete(handler); };
   }
 
+  /** Called when the server refuses this account. Retrying can't fix that either. */
+  onBlocked(handler: () => void): () => void {
+    this.blockedListeners.add(handler);
+    return () => { this.blockedListeners.delete(handler); };
+  }
+
   /** Called when the login is no longer valid. Retrying can't fix that, so the user must sign in again. */
   onSessionExpired(handler: () => void): () => void {
     this.expiredListeners.add(handler);
@@ -147,6 +178,11 @@ export class WebSocketService {
       if (res.status === 401) {
         this.disconnect();
         this.expiredListeners.forEach(listener => listener());
+        return;
+      }
+      if (res.status === 403) {
+        this.disconnect();
+        this.blockedListeners.forEach(listener => listener());
         return;
       }
       if (!res.ok) throw new Error(`Ticket request failed (${res.status})`);
@@ -184,7 +220,14 @@ export class WebSocketService {
     }
 
     if (msg.type === 'welcome') {
-      this._connectionId = (msg.payload as { connectionId: string }).connectionId;
+      const welcome = msg.payload as Welcome;
+      this._connectionId = welcome.connectionId;
+      this._allowsTestCallerId = Boolean(welcome.testCallerId);
+      // The server forgets a chosen caller ID when the connection is replaced
+      const testCid = getTestCallerId();
+      if (this._allowsTestCallerId && testCid) {
+        this.ws?.send(JSON.stringify({ type: 'test:caller-id', payload: { cid: testCid } }));
+      }
       this.connectTimer = clear(this.connectTimer);
       this.stableTimer = setTimeout(() => { this.failures = 0; }, STABLE_MS);
       this.pingTimer = setInterval(() => this.ping(), PING_INTERVAL_MS);

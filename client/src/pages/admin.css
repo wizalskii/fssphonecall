@@ -1,0 +1,36 @@
+.admin-page { min-height: 100vh; padding: 16px; background: var(--console-bg); }
+.admin-panel { max-width: 1100px; padding: 20px; border: 3px solid var(--panel-edge); border-radius: 4px; }
+.admin-panel section { margin-top: 22px; }
+.admin-panel section > .panel-label, .admin-log-head { margin-bottom: 8px; }
+.admin-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.admin-head-actions { display: flex; gap: 8px; }
+.admin-note { margin: 8px 0 14px; color: #999; font-size: 14px; }
+.admin-error { margin-top: 10px; padding: 6px 10px; border: 2px solid var(--lcd-red); color: var(--lcd-red); font-size: 13px; }
+
+.admin-table-wrap { max-height: 460px; overflow: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-family: 'Share Tech Mono', monospace; font-size: 13px; color: #b9c4b0; }
+.admin-table th { position: sticky; top: 0; padding: 6px 10px; background: #0a0f04; border-bottom: 2px solid #222; color: #7d8a70; font-weight: 400; text-align: left; white-space: nowrap; }
+.admin-table td { padding: 5px 10px; border-bottom: 1px solid #161b10; vertical-align: top; white-space: nowrap; }
+.admin-table td.admin-wrap { white-space: normal; overflow-wrap: anywhere; min-width: 160px; }
+.admin-table tr:last-child td { border-bottom: 0; }
+.admin-actions { text-align: right; }
+.admin-empty { margin: 0; padding: 14px 10px; color: var(--lcd-dim); font-family: 'Share Tech Mono', monospace; font-size: 13px; }
+
+.admin-cid { color: var(--lcd-green); font: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.admin-cid:hover, .admin-cid:focus-visible { text-decoration-style: solid; }
+.admin-flag { margin-left: 6px; padding: 0 4px; border: 1px solid var(--lcd-red); color: var(--lcd-red); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+.admin-call + .admin-call::before { content: ', '; }
+
+.admin-ban-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 10px; }
+.admin-ban-form label, .admin-log-head label { display: grid; gap: 4px; }
+.admin-ban-form input { width: 140px; }
+.admin-ban-form .admin-grow { flex: 1; min-width: 200px; }
+.admin-ban-form .admin-grow input { width: 100%; }
+.admin-log-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.admin-log-head h2 { margin-right: auto; }
+.admin-log-head input { width: 130px; }
+
+[data-theme="light"] .admin-table { color: #2c3327; }
+[data-theme="light"] .admin-table th { background: #c5ccb8; border-color: #9aa38c; }
+[data-theme="light"] .admin-table td { border-color: #b4bca6; }
+[data-theme="light"] .admin-note { color: #555; }

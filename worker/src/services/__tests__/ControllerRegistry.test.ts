@@ -67,6 +67,14 @@ describe('ControllerRegistry', () => {
     expect(found!.connectionId).toBe('conn-99');
   });
 
+  it('keeps chosen sectors and works them out for controllers saved without any', () => {
+    const saved = { id: 'a', cid: '1', connectionId: 'c', status: 'online' as const };
+    expect(reg.restore({ ...saved, callsign: 'SLC_44_CTR' }).sectors).toEqual(['44']);
+    expect(reg.restore({ ...saved, callsign: 'SLC_44_CTR', sectors: ['03', '04'] }).sectors).toEqual(['03', '04']);
+    expect(reg.restore({ ...saved, callsign: 'SEA_RAD' }).sectors).toEqual([]);
+    expect(reg.register('conn', { callsign: 'SLC_03_CTR' }, '2').sectors).toEqual(['03']);
+  });
+
   it('restore does not duplicate if called twice with same id', () => {
     const controller = {
       id: 'dup-id',
@@ -119,7 +127,7 @@ describe('ControllerRegistry', () => {
       name: 'Real Name', frequency: '122.200',
     };
     const restored = reg.restore(saved);
-    expect(restored).toEqual({ id: 'old', cid: '1', connectionId: 'c', callsign: 'BOI_RAD', status: 'busy' });
+    expect(restored).toEqual({ id: 'old', cid: '1', connectionId: 'c', callsign: 'BOI_RAD', status: 'busy', sectors: [] });
     expect(JSON.stringify(reg.getAll())).not.toContain('Real Name');
   });
 });

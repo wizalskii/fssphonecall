@@ -20,7 +20,7 @@ export default function PrivacyPolicy() {
             </button>
           </div>
 
-          <p className="lcd-text lcd-dim text-xs mb-6">Last updated: March 18, 2026</p>
+          <p className="lcd-text lcd-dim text-xs mb-6">Last updated: December 2, 2026</p>
 
           <div className="space-y-6 text-sm leading-relaxed" style={{ color: '#999' }}>
             <section>
@@ -63,6 +63,7 @@ export default function PrivacyPolicy() {
                   CID and position are sent to everyone connected. Pilots' phones only show the position.
                 </li>
                 <li>To associate controller registrations and call records with your VATSIM CID</li>
+                <li>To keep a short activity record so abuse can be dealt with, and to block accounts that abuse the Service</li>
               </ul>
             </section>
 
@@ -70,10 +71,19 @@ export default function PrivacyPolicy() {
               <h2 className="lcd-text lcd-amber text-base mb-2">5. Data Storage and Retention</h2>
               <p>
                 Your VATSIM profile data is stored in a short-lived JSON Web Token (JWT) in your
-                browser's local storage. The token expires after 8 hours. The server holds your data
-                in memory only for the duration of your session — <strong>no database or persistent
-                storage is used</strong>. When you disconnect or the server restarts, all session data
-                is deleted.
+                browser's local storage. The token expires after 8 hours. Your name is never stored on the
+                server.
+              </p>
+              <p className="mt-2">
+                The server keeps an activity record by CID: when you sign on or off as a controller, and
+                when you place, answer, decline or end a call, including who the call was with and how
+                long it lasted. <strong>Calls are not recorded</strong>, and nothing said on a call is
+                kept. Activity records are deleted after <strong>14 days</strong>. The people who run the
+                Service can view them to deal with abuse.
+              </p>
+              <p className="mt-2">
+                If an account is blocked for abuse, its CID and the reason are kept until the block is
+                removed. A timer that limits how often you can call is kept for up to a minute.
               </p>
             </section>
 
@@ -109,7 +119,7 @@ export default function PrivacyPolicy() {
               <ul className="list-disc list-inside space-y-1 ml-2">
                 <li><strong>Access</strong> — request a copy of data we hold about you</li>
                 <li><strong>Rectification</strong> — your data comes from VATSIM; update it there</li>
-                <li><strong>Erasure</strong> — sign out and clear browser storage; no persistent data remains</li>
+                <li><strong>Erasure</strong> — sign out and clear browser storage; activity records are deleted after 14 days</li>
                 <li><strong>Withdraw consent</strong> — stop using the Service at any time</li>
                 <li><strong>Lodge a complaint</strong> — with your local data protection authority</li>
               </ul>

@@ -6,7 +6,7 @@ import { openMicrophone, routeToSavedSpeaker } from '../utils/audioSettings';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
 
-async function getIceServers(): Promise<RTCIceServer[]> {
+export async function getIceServers(): Promise<RTCIceServer[]> {
   const servers: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }];
   try {
     const res = await fetch(`${SERVER_URL}/turn-credentials`, {
@@ -35,6 +35,7 @@ interface UseWebRTCProps {
 export function useWebRTC({ isInitiator, onConnected, onFailed }: UseWebRTCProps) {
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [isMuted, setIsMuted] = useState(false);
+  const [isHeld, setIsHeld] = useState(false);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [volume, setVolume] = useState(1);
 
@@ -50,6 +51,7 @@ export function useWebRTC({ isInitiator, onConnected, onFailed }: UseWebRTCProps
     session.current = null;
     muted.current = false;
     setIsMuted(false);
+    setIsHeld(false);
     setRemoteStream(null);
     setAudioBlocked(false);
   }, []);
@@ -89,6 +91,12 @@ export function useWebRTC({ isInitiator, onConnected, onFailed }: UseWebRTCProps
     setIsMuted(muted.current);
   }, []);
 
+  /** On hold, neither side hears the other. */
+  const setHeld = useCallback((held: boolean) => {
+    session.current?.setHeld(held);
+    setIsHeld(held);
+  }, []);
+
   const playRemoteAudio = useCallback(async () => {
     const audio = audioRef.current;
     if (!audio?.srcObject) return;
@@ -110,6 +118,10 @@ export function useWebRTC({ isInitiator, onConnected, onFailed }: UseWebRTCProps
   useEffect(() => {
     if (audioRef.current) audioRef.current.volume = volume;
   }, [volume]);
+
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.muted = isHeld;
+  }, [isHeld, remoteStream]);
 
   useEffect(() => {
     const onOffer = (p: unknown) => void session.current?.handleSignal('webrtc:offer', p as WebRTCSignal);
@@ -140,7 +152,7 @@ export function useWebRTC({ isInitiator, onConnected, onFailed }: UseWebRTCProps
 
   return {
     audioRef, audioBlocked, playRemoteAudio,
-    isMuted, toggleMute,
+    isMuted, toggleMute, setHeld,
     volume, setVolume,
     prepareMicrophone, startAudio, cleanup,
   };

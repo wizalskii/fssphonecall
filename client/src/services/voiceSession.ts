@@ -52,6 +52,7 @@ function waitForRoutes(pc: RTCPeerConnection, timeoutMs: number): Promise<void> 
 export class VoiceSession {
   private closed = false;
   private muted = false;
+  private held = false;
   private live = false;
   private stream: MediaStream | null = null;
   private pc: RTCPeerConnection | null = null;
@@ -128,6 +129,12 @@ export class VoiceSession {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
+    this.applyMute();
+  }
+
+  /** On hold, the mic is off whatever the mute setting is. The connection stays up. */
+  setHeld(held: boolean): void {
+    this.held = held;
     this.applyMute();
   }
 
@@ -312,7 +319,7 @@ export class VoiceSession {
   }
 
   private applyMute(): void {
-    const enabled = this.live && !this.muted;
+    const enabled = this.live && !this.muted && !this.held;
     this.stream?.getAudioTracks().forEach(track => { track.enabled = enabled; });
   }
 

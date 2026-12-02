@@ -12,6 +12,10 @@ interface AuthContextValue {
   user: VatsimUser | null;
   token: string | null;
   isLoading: boolean;
+  /** Can open the admin page. The server checks again on every request. */
+  isAdmin: boolean;
+  /** The server has refused this account. */
+  isBlocked: boolean;
   login: () => void;
   logout: () => void;
 }
@@ -22,11 +26,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<VatsimUser | null>(null);
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [isLoading, setIsLoading] = useState(!!token);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isBlocked, setIsBlocked] = useState(false);
 
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     setToken(null);
     setUser(null);
+    setIsAdmin(false);
+    setIsBlocked(false);
   }, []);
 
   // Validate token and fetch user on mount / token change
@@ -56,9 +64,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (!res.ok) throw new Error(`Could not load user (${res.status})`);
-        const data = await res.json() as { user: VatsimUser };
+        const data = await res.json() as { user: VatsimUser; admin?: boolean };
         if (abort.signal.aborted) return;
         setUser(data.user);
+        setIsAdmin(Boolean(data.admin));
         setIsLoading(false);
       } catch {
         // A network or server problem doesn't mean the login is bad, so keep it and try again
@@ -81,9 +90,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Ask the user to sign in again instead of retrying with an expired login
   useEffect(() => socketService.onSessionExpired(logout), [logout]);
+  useEffect(() => socketService.onBlocked(() => setIsBlocked(true)), []);
 
   // Called from AuthCallback to store the token
-  const value: AuthContextValue = { user, token, isLoading, login, logout };
+  const value: AuthContextValue = { user, token, isLoading, isAdmin, isBlocked, login, logout };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
