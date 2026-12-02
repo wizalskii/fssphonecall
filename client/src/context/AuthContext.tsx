@@ -5,6 +5,8 @@ import socketService, { retryDelay } from '../services/socketService';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
 const TOKEN_KEY = 'fssphone_token';
+/** After this many failed tries the page stops waiting and shows the sign-in card. Retries continue. */
+const MAX_LOADING_FAILURES = 3;
 
 interface AuthContextValue {
   user: VatsimUser | null;
@@ -60,7 +62,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsLoading(false);
       } catch {
         // A network or server problem doesn't mean the login is bad, so keep it and try again
-        if (!abort.signal.aborted) retryTimer = setTimeout(loadUser, retryDelay(failures++));
+        if (abort.signal.aborted) return;
+        retryTimer = setTimeout(loadUser, retryDelay(failures++));
+        if (failures >= MAX_LOADING_FAILURES) setIsLoading(false);
       }
     };
     void loadUser();

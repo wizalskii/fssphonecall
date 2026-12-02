@@ -24,6 +24,13 @@ export function retryDelay(failures: number, random: () => number = Math.random)
   return Math.round(longest * (0.5 + random() / 2));
 }
 
+/** crypto.randomUUID only exists on HTTPS and localhost, so fall back to random bytes elsewhere. */
+export function newClientId(source: Pick<Crypto, 'getRandomValues'> & { randomUUID?: () => string } = crypto): string {
+  if (typeof source.randomUUID === 'function') return source.randomUUID();
+  const bytes = source.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export class WebSocketService {
   private ws: WebSocket | null = null;
   private listeners: Map<string, Set<MessageHandler>> = new Map();
@@ -36,7 +43,7 @@ export class WebSocketService {
    * Identifies this page, so the server can replace its old connection right away
    * when it reconnects. It isn't a secret; the server also checks that the user matches.
    */
-  private readonly clientId = crypto.randomUUID();
+  private readonly clientId = newClientId();
 
   /** Changes whenever an attempt starts or ends. Work from an older attempt is ignored. */
   private attempt = 0;

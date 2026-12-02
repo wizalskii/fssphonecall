@@ -1,3 +1,4 @@
+import { MAX_CALLSIGN_LENGTH } from '@fssphone/shared';
 import { useCallTimer } from '../../hooks/useCallTimer';
 import { formatTime, useClock } from '../../hooks/useClock';
 import type { DeskState } from '../../utils/callState';
@@ -45,7 +46,7 @@ export default function PhoneScreen({
         {phase === 'offline' ? (
           <form onSubmit={e => { e.preventDefault(); onSubmit(); }}>
             <label htmlFor="desk-position">Position</label>
-            <input id="desk-position" value={position} maxLength={40} placeholder="e.g. Seattle Radio"
+            <input id="desk-position" value={position} maxLength={MAX_CALLSIGN_LENGTH} placeholder="e.g. Seattle Radio"
               autoComplete="off" onChange={e => onPositionChange(e.target.value)} />
           </form>
         ) : call ? (

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WebSocketService, retryDelay } from '../socketService';
+import { WebSocketService, newClientId, retryDelay } from '../socketService';
 
 class FakeSocket {
   static OPEN = 1;
@@ -171,5 +171,20 @@ describe('WebSocketService', () => {
     await vi.advanceTimersByTimeAsync(11_000);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(FakeSocket.all).toHaveLength(1);
+  });
+});
+
+describe('newClientId', () => {
+  const getRandomValues = <T extends ArrayBufferView | null>(array: T): T => {
+    if (array instanceof Uint8Array) array.fill(0xab);
+    return array;
+  };
+
+  it('uses randomUUID when the browser has it', () => {
+    expect(newClientId({ randomUUID: () => 'uuid', getRandomValues })).toBe('uuid');
+  });
+
+  it('falls back to random bytes on pages without randomUUID', () => {
+    expect(newClientId({ getRandomValues })).toBe('ab'.repeat(16));
   });
 });

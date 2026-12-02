@@ -5,9 +5,9 @@ import type { Call } from '@fssphone/shared';
 import { canControl } from '@fssphone/shared';
 import { ControllerRegistry } from './services/ControllerRegistry';
 import { CallManager } from './services/CallManager';
-import { checkCallRequest, checkRegistration, parseClientMessage } from './utils/requests';
+import { checkCallRequest, checkRegistration, cleanCallsign, parseClientMessage } from './utils/requests';
 import { hasValidIdentity } from './utils/user';
-import { canSendCloseCode, isSamePage, isStale, needsAlarm, readClientId, reconcile } from './utils/connections';
+import { canSendCloseCode, isSamePage, isStale, needsAlarm, readClientId, reconcile, sameRecord } from './utils/connections';
 import type { Env } from './index';
 
 const CLEANUP_INTERVAL_MS = 120_000;
@@ -67,16 +67,22 @@ export class LobbyDO extends DurableObject<Env> {
     const savedCalls = await this.ctx.storage.list<Call>({ prefix: 'call:' });
     const state = reconcile([...savedControllers.values()], [...savedCalls.values()], liveConnectionIds);
 
-    // Save the cleaned copies so older records lose their names and typed callsigns too
+    // Save the cleaned copies so older records lose their names and typed callsigns too.
+    // This runs on every wake, so records that are already clean aren't written again.
     for (const controller of state.controllers) {
-      savedControllers.delete(`ctrl:${controller.id}`);
-      await this.ctx.storage.put(`ctrl:${controller.id}`, this.controllers.restore(controller));
+      const key = `ctrl:${controller.id}`;
+      const saved = savedControllers.get(key);
+      savedControllers.delete(key);
+      const cleaned = this.controllers.restore(controller);
+      if (!sameRecord(saved, cleaned)) await this.ctx.storage.put(key, cleaned);
     }
     for (const key of savedControllers.keys()) await this.ctx.storage.delete(key);
 
     for (const call of state.calls) {
       this.calls.restore(call);
-      await this.ctx.storage.put(`call:${call.id}`, this.calls.findById(call.id)!);
+      const key = `call:${call.id}`;
+      const cleaned = this.calls.findById(call.id)!;
+      if (!sameRecord(savedCalls.get(key), cleaned)) await this.ctx.storage.put(key, cleaned);
     }
     for (const call of state.brokenCalls) {
       await this.ctx.storage.delete(`call:${call.id}`);
@@ -223,7 +229,8 @@ export class LobbyDO extends DurableObject<Env> {
       this.ctx.storage.delete(`ctrl:${existing.id}`);
     }
 
-    const controller = this.controllers.register(meta.connectionId, data, meta.user.cid);
+    const callsign = cleanCallsign(data.callsign) ?? '';
+    const controller = this.controllers.register(meta.connectionId, { ...data, callsign }, meta.user.cid);
 
     // Persist to DO storage for hibernation survival
     this.ctx.storage.put(`ctrl:${controller.id}`, controller);

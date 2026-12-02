@@ -23,6 +23,11 @@ socketService.on('controller:removed', payload => {
   update(controllers.filter(c => c.id !== controllerId));
 });
 
+// Nobody can be called while disconnected, and the server sends a fresh list on reconnect
+socketService.onConnectionChange(connected => {
+  if (!connected && controllers.length > 0) update([]);
+});
+
 export function getControllers(): Controller[] {
   return controllers;
 }

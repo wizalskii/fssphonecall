@@ -9,6 +9,8 @@ import { useSyncReducer } from './useSyncReducer';
 import { useWebRTC } from './useWebRTC';
 
 const NOTICE_MS = 5000;
+/** How long to wait for the server to confirm a sign-on before giving up. */
+const SIGN_ON_TIMEOUT_MS = 10_000;
 
 /** Tells the server this call is over. Unanswered calls are declined instead of hung up. */
 function leaveCall(callId: string, phase: DeskPhase) {
@@ -112,6 +114,16 @@ export function useControllerPhone() {
   }, [dispatch, goOffline, ref, register, startAudio]);
 
   const { phase, notice } = state;
+  useEffect(() => {
+    if (phase !== 'registering' || !isConnected) return;
+    const timer = setTimeout(() => {
+      if (ref.current.phase !== 'registering') return;
+      // Withdraw the request too, in case the server acts on it later
+      socketService.send({ type: 'controller:unregister' });
+      dispatch({ type: 'server-error', code: 'registration_failed', message: 'Sign-on timed out. Try again.' });
+    }, SIGN_ON_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [phase, isConnected, dispatch, ref]);
   useEffect(() => {
     if (phase === 'incoming') startOfficeRing();
     return stopTones;

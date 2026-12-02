@@ -7,6 +7,9 @@ export interface Controller {
   connectionId: string;
 }
 
+/** Longest position name a controller can sign on with. The desk phone and the server both enforce it. */
+export const MAX_CALLSIGN_LENGTH = 40;
+
 export interface ControllerRegistration {
   callsign: string;
   /** @deprecated Sent by older clients and ignored. */

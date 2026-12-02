@@ -1,4 +1,4 @@
-import { canControl } from '@fssphone/shared';
+import { MAX_CALLSIGN_LENGTH, canControl } from '@fssphone/shared';
 import type { Call, ClientMessage, Controller, ErrorPayload } from '@fssphone/shared';
 
 type Fields = Record<string, unknown>;
@@ -41,6 +41,14 @@ export function parseClientMessage(text: string): ClientMessage | null {
   return isValid() ? (msg as unknown as ClientMessage) : null;
 }
 
+/** Returns the trimmed position name, or null if it is empty, too long or has control characters. */
+export function cleanCallsign(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const callsign = value.trim();
+  if (!callsign || [...callsign].length > MAX_CALLSIGN_LENGTH) return null;
+  return /[\u0000-\u001f\u007f-\u009f]/.test(callsign) ? null : callsign;
+}
+
 /**
  * Returns why a controller can't sign on, or null if the request is fine.
  * The rating must come from the user's verified login, never from their message.
@@ -52,6 +60,9 @@ export function checkRegistration(data: unknown, rating: unknown): ErrorPayload 
   const callsign = (data as { callsign?: unknown } | null | undefined)?.callsign;
   if (typeof callsign !== 'string' || !callsign.trim()) {
     return { code: 'registration_failed', message: 'Callsign is required' };
+  }
+  if (cleanCallsign(callsign) === null) {
+    return { code: 'registration_failed', message: `Callsign must be ${MAX_CALLSIGN_LENGTH} characters or fewer` };
   }
   return null;
 }

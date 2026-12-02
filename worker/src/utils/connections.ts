@@ -39,6 +39,16 @@ export function isSamePage(
 }
 
 /** Compares saved state with live connections to find what to keep after a restart. */
+/** True when two stored records hold the same fields and values, whatever the key order. */
+export function sameRecord(a: unknown, b: unknown): boolean {
+  if (a === undefined || b === undefined) return false;
+  const sortKeys = (_key: string, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([x], [y]) => (x < y ? -1 : 1)))
+      : value;
+  return JSON.stringify(a, sortKeys) === JSON.stringify(b, sortKeys);
+}
+
 export function reconcile(controllers: Controller[], calls: Call[], live: Set<string>) {
   const keptControllers = controllers.filter(c => live.has(c.connectionId));
   const controllerIds = new Set(keptControllers.map(c => c.id));
