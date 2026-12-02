@@ -30,5 +30,11 @@
     "simulator"
   ],
   "author": "",
-  "license": "MIT"
+  "license": "MIT",
+  "overrides": {
+    "ws": "^8.23.1",
+    "tar": "^8.0.5",
+    "minimatch@^9.0.3": "^11.0.10",
+    "minimatch@^10.0.3": "^11.0.10"
+  }
 }
