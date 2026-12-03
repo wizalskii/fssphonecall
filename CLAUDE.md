@@ -32,16 +32,13 @@ Guidance for Claude Code and contributors. Where this file and the code disagree
 - #44 (Mike): **four lines per controller with hold, hold music and callback**, caller flight details from the VATSIM feed, call cooldowns, the 30 ZLC center sectors with a Suggested contact for pilots, and the `/admin` page (connections, 14-day activity log, bans).
 - #45 (Mike): Zulu time on every clock, restyled home page, admin disconnect, desktop build fixes.
 - #46 (Mike): desktop sign-in through the default browser, automatic and mandatory desktop updates, **controller list** edited on `/admin`, and VATSIM connection checks (see "Access rules").
+- #47 (Mike): more of the caller's flight on the desk phone (filed rules and altitude, squawk, current sector and altitude).
 - Tags `v1.67` and `v1.67.67` exist. `v1.67` copies have no update key and need one manual reinstall.
-
-### Open PRs
-- #47 (Mike, `feat/caller-flight-info`): more of the caller's flight on the desk phone (filed rules and altitude, squawk, current sector and altitude).
 
 ### Next steps
 1. **Live testing on production:** real VATSIM sign-in, the two admin CIDs, a ZLC controller signing on, pilot calls allowed and refused by airspace, calls between two networks through the SFU, hold and callback, Firefox and Safari.
 2. **Before real operations:** set `ALLOW_TEST_CALLER_ID = "false"` in `worker/wrangler.toml`, and add controllers to the list on `/admin` (it starts empty, so only admins can sign on).
-3. Deploy `homepage/` separately; the Worker workflow doesn't deploy it.
-4. **Unclaimed:** ringing and reconnect timeouts, rejoining a dropped call, a sign-in error message on the home page, and keeping the web login token out of the callback URL (the desktop app already uses a single-use code). See "Roadmap". **Claim an item here before starting it.**
+3. **Unclaimed:** ringing and reconnect timeouts, rejoining a dropped call, a sign-in error message on the home page, and keeping the web login token out of the callback URL (the desktop app already uses a single-use code). See "Roadmap". **Claim an item here before starting it.**
 
 ### Open decisions (maintainers)
 - Whether controllers should be signed off when their 8-hour login expires. Recommended: yes, after any current call ends.
@@ -52,7 +49,8 @@ Guidance for Claude Code and contributors. Where this file and the code disagree
 - **Backend:** Cloudflare Worker `fssphone-server`, with `fsp.virtualfssphone.cc` as a custom domain or route. `wizalskii` confirmed this in the dashboard. Railway is no longer used.
 - **Secrets set** (per #43 and #46): `REALTIME_APP_ID` and `REALTIME_APP_SECRET` on the Worker, and `TAURI_SIGNING_PRIVATE_KEY` for the desktop workflow.
 - **Desktop releases:** R2 bucket `vfss-releases`, served by the Worker at `/desktop/`.
-- **Unconfirmed:** how `client.virtualfssphone.cc` and the homepage deploy, and whether `TURN_KEY_ID` and `TURN_API_TOKEN` are set. Record the answers here, never the secret values.
+- **Client and homepage:** both deploy from `main` through Cloudflare hosting set up outside this repo.
+- **Unconfirmed:** whether `TURN_KEY_ID` and `TURN_API_TOKEN` are set. Record the answers here, never the secret values.
 
 ### How both agents work
 - `git fetch` first. Work on a branch and open a PR. **Don't push directly to `main`, and never force-push it:** the other agent's branches are based on it. Ask the maintainers before merging, because merging to `main` deploys the Worker.
@@ -60,7 +58,7 @@ Guidance for Claude Code and contributors. Where this file and the code disagree
 - **Before building, check open PRs and this section** so the same work isn't done twice. Base new work on the latest `main`, or on a PR branch if you need its changes.
 - Follow "Microphone safety", "Privacy and realism" and "Access rules" below. Enforce access rules in the Worker, not only in the page.
 - **Never put security problems or how to exploit them in this public repo,** including issues, PRs, commits and comments. Maintainers share those privately.
-- Commits end with a `Co-Authored-By` line for the Claude model used, and PRs end with the Claude Code line. Don't commit secrets or `.dev.vars`.
+- Don't commit secrets or `.dev.vars`.
 
 ## Current architecture
 
@@ -141,7 +139,8 @@ The rating in the session token is the one from login. A rating change doesn't t
 1. **S1 or above.** `canControl()` allows whole numbers from 2 (S1) to 12 (ADM), including SUP. Inactive (-1), suspended (0), OBS (1), missing and unknown ratings are refused. VATSIM's [developer docs](https://vatsim.dev/resources/ratings) and live data feed both list these IDs (checked 2026-12-01).
 2. **On the controller list** (`allow:` keys), edited by admins on `/admin`. Admin CIDs (`ADMIN_CIDS`) are always allowed. The list starts empty.
 3. **Connected to VATSIM as a ZLC position**, when `REQUIRE_VATSIM_CONNECTION` is `"true"` (it is).
-4. A known ZLC sector, from the position name (`SLC_44_CTR` is 44) or the Sectors field at sign-on.
+
+Sectors don't block sign-on. They come from the position name (`SLC_44_CTR` is 44) or the Sectors field, and only a Sectors value that isn't a ZLC sector is refused.
 
 **Pilots** need no list. With `REQUIRE_VATSIM_CONNECTION` on, they must be connected to VATSIM as a pilot inside ZLC airspace. If the data feed can't be reached, nobody is turned away for the VATSIM checks.
 
@@ -256,7 +255,7 @@ Never commit secrets or user tokens, and don't log them. This repo is public.
 
 ### Deployment
 
-**Pushing or merging to `main` deploys the Worker to production once CI passes.** The workflow doesn't deploy the client or homepage. Their Cloudflare hosting is configured outside this repo, so confirm how it works before changing it. A `v*` tag, or a manual run, starts the desktop workflow, which builds Windows and macOS installers and publishes them to R2. Get a maintainer's approval before merging, tagging, deploying or running that workflow.
+**Pushing or merging to `main` deploys the Worker to production once CI passes.** The workflow doesn't deploy the client or homepage. Cloudflare hosting, configured outside this repo, deploys both from `main`. A `v*` tag, or a manual run, starts the desktop workflow, which builds Windows and macOS installers and publishes them to R2. Get a maintainer's approval before merging, tagging, deploying or running that workflow.
 
 **Deploy the Worker before the client**, and merge desktop changes before tagging, so the Worker routes a build uses are live first. `DESKTOP_MIN_VERSION` makes a desktop update mandatory.
 
