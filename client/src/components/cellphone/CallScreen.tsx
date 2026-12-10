@@ -1,6 +1,6 @@
 import { useCallTimer } from '../../hooks/useCallTimer';
 import { isPilotBeingCalled, isPilotInCall, type PilotState } from '../../utils/callState';
-import { CALL_DISPLAY_NAME } from '../../utils/contacts';
+import { callDisplayName } from '../../utils/contacts';
 import { AnswerIcon, EndIcon, MuteIcon } from './Icons';
 
 interface CallScreenProps {
@@ -32,7 +32,7 @@ export default function CallScreen({
       {connected
         ? <div className="cell-call-status" role="timer">{timer}</div>
         : <div className="cell-call-status" role="status">{text}</div>}
-      <h1>{CALL_DISPLAY_NAME}</h1>
+      <h1>{callDisplayName(call.contact?.name)}</h1>
       {call.held && <div className="cell-call-hold" role="status">On hold</div>}
 
       {audioBlocked && (

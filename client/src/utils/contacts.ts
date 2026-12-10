@@ -1,4 +1,4 @@
-import { coveringSector, type Controller } from '@fssphone/shared';
+import { coveringSector, facilityOfPosition, type Controller } from '@fssphone/shared';
 
 /** What the pilot's phone knows about a contact. Status and CID are left out on purpose. */
 export interface Contact {
@@ -6,8 +6,13 @@ export interface Contact {
   name: string;
 }
 
-/** The name the pilot's phone shows for every call, whichever position is on the other end. */
-export const CALL_DISPLAY_NAME = 'ZLC FLIGHT DATA';
+/**
+ * The name the pilot's phone shows for a call. It names the facility, never the position:
+ * "ZLC FLIGHT DATA" for SLC_44_CTR and "ZMO FLIGHT DATA" for ZMO_58_CTR.
+ */
+export function callDisplayName(position: string | null | undefined): string {
+  return `${facilityOfPosition(position)} FLIGHT DATA`;
+}
 
 export interface ContactSection {
   letter: string;

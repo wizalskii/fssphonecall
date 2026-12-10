@@ -5,7 +5,7 @@ import socketService from '../services/socketService';
 import { describeMicError } from '../utils/audioSettings';
 import { initialPilotState, isPilotInCall, pilotReducer } from '../utils/callState';
 import type { PilotState } from '../utils/callState';
-import { CALL_DISPLAY_NAME, toContacts, type Contact } from '../utils/contacts';
+import { callDisplayName, toContacts, type Contact } from '../utils/contacts';
 import { enableSounds, startBusyTone, startCellRing, startHoldMusic, startRingback, stopTones } from '../utils/phoneSounds';
 import { useSocket } from './useSocket';
 import { useSyncReducer } from './useSyncReducer';
@@ -115,7 +115,8 @@ export function usePilotCall() {
     const onIncoming = (payload: unknown) => {
       const call = payload as Call;
       if (call.direction !== 'outbound' || !isMine(call)) return;
-      if (!dispatch({ type: 'incoming', callId: call.id, contact: { id: call.controllerId, name: CALL_DISPLAY_NAME } })) {
+      const position = getControllers().find(controller => controller.id === call.controllerId)?.callsign;
+      if (!dispatch({ type: 'incoming', callId: call.id, contact: { id: call.controllerId, name: callDisplayName(position) } })) {
         socketService.send({ type: 'call:reject', payload: { callId: call.id } });
       }
     };
