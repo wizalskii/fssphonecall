@@ -49,7 +49,7 @@ export async function getDesktopRelease(serverUrl: string, current: string): Pro
 const base64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-/** Older copies of the app don't have browser sign-in. They sign in inside the app window instead. */
+/** Older copies of the app don't have browser sign-in. They must update before they can sign in. */
 export class BrowserLoginUnavailable extends Error {}
 
 /**
