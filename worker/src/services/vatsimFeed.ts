@@ -1,4 +1,4 @@
-import { isZlcPosition } from '@fssphone/shared';
+import { isSupportedPosition } from '@fssphone/shared';
 import { sectorAt } from '../utils/sectors';
 
 export interface Feed {
@@ -36,15 +36,15 @@ export function forgetFeed(): void {
 
 export type PilotCheck = 'ok' | 'offline' | 'outside';
 
-/** Whether this CID is connected to VATSIM as a pilot and is inside ZLC airspace. */
+/** Whether this CID is connected to VATSIM as a pilot and is inside ZLC, Nassau or Miami Oceanic airspace. */
 export function checkPilot(feed: Feed, cid: string): PilotCheck {
   const pilot = feed.pilots.find(each => String(each.cid) === cid);
   if (!pilot) return 'offline';
   return sectorAt(pilot.latitude, pilot.longitude, pilot.altitude) === null ? 'outside' : 'ok';
 }
 
-/** The ZLC position this CID is connected to VATSIM as, or null. */
-export function zlcPositionOf(feed: Feed, cid: string): string | null {
-  const controller = feed.controllers.find(each => String(each.cid) === cid && isZlcPosition(each.callsign));
+/** The supported position this CID is connected to VATSIM as, or null. */
+export function positionOf(feed: Feed, cid: string): string | null {
+  const controller = feed.controllers.find(each => String(each.cid) === cid && isSupportedPosition(each.callsign));
   return controller?.callsign ?? null;
 }

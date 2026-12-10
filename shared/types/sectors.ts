@@ -1,22 +1,28 @@
-import { SECTOR_OWNERS } from './sectorData';
+import { PARTNER_SECTOR_IDS, SECTOR_OWNERS } from './sectorData';
 
-export { SECTOR_NAMES, SECTOR_OWNERS } from './sectorData';
+export { PARTNER_SECTOR_IDS, SECTOR_NAMES, SECTOR_OWNERS } from './sectorData';
 
 export const SECTOR_IDS: readonly string[] = Object.keys(SECTOR_OWNERS).sort();
+
+/** The ZLC center sectors, without Nassau Approach and Miami Oceanic. */
+export const ZLC_SECTOR_IDS: readonly string[] = SECTOR_IDS.filter(id => !PARTNER_SECTOR_IDS.includes(id));
 
 export function isSector(value: unknown): value is string {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(SECTOR_OWNERS, value);
 }
 
 /**
- * The center sector a position name stands for, such as "44" for SLC_44_CTR.
- * Null for anything that isn't a ZLC center position.
+ * The sector a position name stands for, such as "44" for SLC_44_CTR, "58" for ZMO_58_CTR
+ * and "NAS" for MYNN_APP. Null for anything else.
  */
 export function sectorOfPosition(position: string): string | null {
-  const match = /^(?:SLC|ZLC)[\s_-]*(\d{1,2})(?:[\s_-]*CTR)?$/i.exec(position.trim());
+  const name = position.trim();
+  if (/^ZMO(?:[\s_-]*58)?(?:[\s_-]*CTR)?$/i.test(name)) return '58';
+  if (/^(?:MYNN|NAS)(?:[\s_-]+[A-Z0-9]{1,6})?[\s_-]+APP$/i.test(name)) return 'NAS';
+  const match = /^(?:SLC|ZLC)[\s_-]*(\d{1,2})(?:[\s_-]*CTR)?$/i.exec(name);
   if (!match) return null;
   const sector = match[1].padStart(2, '0');
-  return isSector(sector) ? sector : null;
+  return ZLC_SECTOR_IDS.includes(sector) ? sector : null;
 }
 
 /**
@@ -29,14 +35,14 @@ export function cleanSectors(value: unknown): string[] | null {
 }
 
 /**
- * Reads sectors typed by a controller, such as "44, 45" or "3 4". `unknown` lists
- * anything that isn't a ZLC sector.
+ * Reads sectors typed by a controller, such as "44, 45", "3 4" or "NAS 58". `unknown` lists
+ * anything that isn't a sector.
  */
 export function parseSectors(text: string): { sectors: string[]; unknown: string[] } {
   const sectors = new Set<string>();
   const unknown: string[] = [];
   for (const word of text.split(/[\s,;/]+/).filter(Boolean)) {
-    const sector = /^\d{1,2}$/.test(word) ? word.padStart(2, '0') : sectorOfPosition(word);
+    const sector = /^\d{1,2}$/.test(word) ? word.padStart(2, '0') : isSector(word.toUpperCase()) ? word.toUpperCase() : sectorOfPosition(word);
     if (sector && isSector(sector)) sectors.add(sector);
     else unknown.push(word);
   }

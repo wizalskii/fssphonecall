@@ -8,9 +8,9 @@ interface VatsimStatus {
   type: 'pilot' | 'controller' | 'atis' | null;
   callsign: string | null;
   frequency: string | null;
-  /** The ZLC center sector a pilot is in, or null outside ZLC. */
+  /** The sector a pilot is in, or null outside supported airspace. */
   sector?: string | null;
-  /** A pilot inside ZLC airspace, or a controller on a ZLC position. */
+  /** A pilot inside supported airspace, or a controller on a supported position. */
   zlc?: boolean;
   requireConnection: boolean;
 }

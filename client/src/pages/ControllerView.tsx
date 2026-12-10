@@ -29,7 +29,7 @@ export default function ControllerView() {
         sectors={sectors}
         onSectorsChange={setSectors}
         alert={status?.requireConnection && !(status.type === 'controller' && status.zlc)
-          ? 'Connect to VATSIM as a ZLC position to sign on' : null}
+          ? 'Connect to VATSIM as a ZLC, Nassau Approach or Miami Oceanic position to sign on' : null}
       />
       <PageFooter />
     </main>
