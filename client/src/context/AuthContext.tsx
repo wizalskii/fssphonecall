@@ -101,7 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.location.href = `${SERVER_URL}/auth/vatsim`;
       return;
     }
-    // The desktop app signs in through the user's own browser, where they're usually signed in to VATSIM already
+    // The desktop app only ever signs in through the user's own browser, never inside its own window
     setIsSigningIn(true);
     setLoginError(null);
     browserLogin(SERVER_URL)
@@ -110,7 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setToken(newToken);
       })
       .catch(problem => {
-        if (problem instanceof BrowserLoginUnavailable) window.location.href = `${SERVER_URL}/auth/vatsim`;
+        if (problem instanceof BrowserLoginUnavailable) setLoginError('Update the app to sign in');
         else setLoginError(problem instanceof Error ? problem.message : 'Sign-in failed');
       })
       .finally(() => setIsSigningIn(false));
