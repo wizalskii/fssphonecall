@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Controller } from '@fssphone/shared';
-import { groupContacts, initials, searchContacts, suggestedContactId, toContacts } from '../contacts';
+import { callDisplayName, groupContacts, initials, searchContacts, suggestedContactId, toContacts } from '../contacts';
 
 const controller = (id: string, callsign: string, status: Controller['status'] = 'online'): Controller =>
   ({ id, callsign, status, cid: `cid-${id}`, connectionId: `conn-${id}` });
@@ -62,5 +62,23 @@ describe('contacts', () => {
     expect(initials('Seattle Radio')).toBe('SR');
     expect(initials('SLC_DEL')).toBe('SD');
     expect(initials('')).toBe('');
+  });
+});
+
+describe('call display name', () => {
+  it('names the facility of the position on the call', () => {
+    expect(callDisplayName('SLC_44_CTR')).toBe('ZLC FLIGHT DATA');
+    expect(callDisplayName('BOI_TWR')).toBe('ZLC FLIGHT DATA');
+    expect(callDisplayName('ZMO_58_CTR')).toBe('ZMO FLIGHT DATA');
+    expect(callDisplayName(' zmo_ctr ')).toBe('ZMO FLIGHT DATA');
+    expect(callDisplayName('MYNN_APP')).toBe('ZMA FLIGHT DATA');
+    expect(callDisplayName('NAS_N_APP')).toBe('ZMA FLIGHT DATA');
+  });
+
+  it('falls back to ZLC and leaves a finished name alone', () => {
+    expect(callDisplayName(null)).toBe('ZLC FLIGHT DATA');
+    expect(callDisplayName('')).toBe('ZLC FLIGHT DATA');
+    expect(callDisplayName('ZMO FLIGHT DATA')).toBe('ZMO FLIGHT DATA');
+    expect(callDisplayName('ZLC FLIGHT DATA')).toBe('ZLC FLIGHT DATA');
   });
 });

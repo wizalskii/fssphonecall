@@ -16,6 +16,19 @@ const NOT_POSITIONS = ['OBS', 'SUP', 'ATIS'];
  */
 const PARTNER_POSITIONS: Readonly<Record<string, string>> = { MYNN: 'APP', NAS: 'APP', ZMO: 'CTR' };
 
+/** The facility that works each partner position: Miami Oceanic is ZMO, and Nassau is under Miami Center. */
+const PARTNER_FACILITY: Readonly<Record<string, string>> = { MYNN: 'ZMA', NAS: 'ZMA', ZMO: 'ZMO' };
+
+/**
+ * The facility code a position belongs to, such as "ZMO" for ZMO_58_CTR.
+ * Anything that isn't a partner position is ZLC.
+ */
+export function facilityOfPosition(position: unknown): string {
+  if (typeof position !== 'string') return 'ZLC';
+  const first = position.trim().toUpperCase().split(/[\s_-]+/)[0];
+  return PARTNER_FACILITY[first] ?? 'ZLC';
+}
+
 function callsignParts(callsign: unknown): string[] | null {
   if (typeof callsign !== 'string') return null;
   const parts = callsign.trim().toUpperCase().split('_');
