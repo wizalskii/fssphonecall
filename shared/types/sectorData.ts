@@ -1,4 +1,15 @@
 /**
+ * Airspace outside ZLC that also uses the phone. Miami Oceanic takes Nassau's calls
+ * when Nassau Approach is off.
+ */
+const PARTNER_OWNERS: Readonly<Record<string, readonly string[]>> = {
+  '58': ['58'],
+  NAS: ['NAS', '58'],
+};
+
+export const PARTNER_SECTOR_IDS: readonly string[] = Object.keys(PARTNER_OWNERS).sort();
+
+/**
  * ZLC center sectors, from the ZLC website's sector map.
  *
  * Each list is who works that sector, in order: the sector's own position first, then
@@ -36,6 +47,7 @@ export const SECTOR_OWNERS: Readonly<Record<string, readonly string[]>> = {
   '45': ['45', '47', '44'],
   '46': ['46', '34', '47', '44'],
   '47': ['47', '45', '44'],
+  ...PARTNER_OWNERS,
 };
 
 export const SECTOR_NAMES: Readonly<Record<string, string>> = {
@@ -69,4 +81,6 @@ export const SECTOR_NAMES: Readonly<Record<string, string>> = {
   '45': 'Tonopah UH',
   '46': 'Hankville LO/HI',
   '47': 'Ely LO/HI',
+  '58': 'Miami Oceanic',
+  NAS: 'Nassau Approach',
 };

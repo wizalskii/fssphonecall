@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { MAX_LINES, SECTOR_IDS, coverage, parseSectors, sectorOfPosition } from '@fssphone/shared';
+import { MAX_LINES, ZLC_SECTOR_IDS, coverage, parseSectors, sectorOfPosition } from '@fssphone/shared';
 import type { useControllerPhone } from '../../hooks/useControllerPhone';
 import { useClock } from '../../hooks/useClock';
 import { getControllers, subscribeToControllers } from '../../services/controllerDirectory';
@@ -33,7 +33,10 @@ function lineLamp(line: DeskLine | undefined): { lamp: Lamp; flash: boolean } {
 function coverageText(mine: string[], staffed: string[]): string {
   if (mine.length === 0) return '';
   const covered = coverage(mine, staffed);
-  if (covered.length === SECTOR_IDS.length) return 'Working all ZLC sectors';
+  const others = covered.filter(sector => !ZLC_SECTOR_IDS.includes(sector));
+  if (covered.length - others.length === ZLC_SECTOR_IDS.length) {
+    return ['Working all ZLC sectors', ...others].join(' ');
+  }
   return `Working ${covered.length === 1 ? 'sector' : 'sectors'} ${covered.join(' ')}`;
 }
 

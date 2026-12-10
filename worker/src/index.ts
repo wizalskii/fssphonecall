@@ -3,7 +3,7 @@ import { handleCors, corsHeaders } from './utils/cors';
 import { verifyToken, signWsTicket, verifyWsTicket } from './utils/jwt';
 import { flightOf, type FeedPilot } from './utils/flight';
 import { isAdmin } from './utils/admin';
-import { isZlcPosition } from '@fssphone/shared';
+import { isSupportedPosition } from '@fssphone/shared';
 import { MANIFEST_FILE, describeRelease, isReleaseFile } from './utils/desktopRelease';
 export { LobbyDO } from './lobby';
 
@@ -246,7 +246,7 @@ export default {
             type: 'controller',
             callsign: controller.callsign,
             frequency: controller.frequency,
-            zlc: isZlcPosition(controller.callsign),
+            zlc: isSupportedPosition(controller.callsign),
             requireConnection: env.REQUIRE_VATSIM_CONNECTION === 'true',
           }), {
             headers: { ...corsHeaders(env.CLIENT_URL), 'Content-Type': 'application/json' },

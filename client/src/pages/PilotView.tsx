@@ -43,7 +43,7 @@ export default function PilotView() {
         onHome={onCallScreen ? undefined : goHome}
         alert={!status?.requireConnection ? null
           : status.type !== 'pilot' ? 'Connect to VATSIM as a pilot to call'
-          : status.zlc === false ? 'Calls only work inside ZLC airspace' : null}
+          : status.zlc === false ? 'Calls only work inside ZLC, Nassau or Miami Oceanic airspace' : null}
       >
         {onCallScreen ? (
           <CallScreen

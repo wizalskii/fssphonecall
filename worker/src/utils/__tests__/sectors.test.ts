@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
-  SECTOR_IDS, SECTOR_NAMES, SECTOR_OWNERS, cleanSectors, coverage, coveringSector, parseSectors, sectorOfPosition,
+  PARTNER_SECTOR_IDS, SECTOR_IDS, SECTOR_NAMES, SECTOR_OWNERS, ZLC_SECTOR_IDS, cleanSectors, coverage, coveringSector,
+  parseSectors, sectorOfPosition,
 } from '@fssphone/shared';
+import { PARTNER_SECTORS } from '../../data/partnerSectors';
 import { ZLC_SECTORS } from '../../data/zlcSectors';
 import { sectorsFor } from '../../services/ControllerRegistry';
 import { checkRegistration } from '../requests';
@@ -9,17 +11,19 @@ import { sectorAt } from '../sectors';
 
 describe('sector data', () => {
   it('has a boundary, a name and an owner list for every sector', () => {
-    expect(ZLC_SECTORS.map(s => s.id).sort()).toEqual(SECTOR_IDS);
+    expect(ZLC_SECTORS.map(s => s.id).sort()).toEqual(ZLC_SECTOR_IDS);
+    expect(PARTNER_SECTORS.map(s => s.id).sort()).toEqual(PARTNER_SECTOR_IDS);
     expect(Object.keys(SECTOR_NAMES).sort()).toEqual(SECTOR_IDS);
-    expect(SECTOR_IDS).toHaveLength(30);
+    expect(ZLC_SECTOR_IDS).toHaveLength(30);
+    expect(PARTNER_SECTOR_IDS).toEqual(['58', 'NAS']);
   });
 
   it('lists each sector first in its own order and ends every order with 44', () => {
-    for (const sector of SECTOR_IDS) {
+    for (const sector of ZLC_SECTOR_IDS) {
       const owners = SECTOR_OWNERS[sector];
       expect(owners[0]).toBe(sector);
       expect(owners[owners.length - 1]).toBe('44');
-      expect(owners.every(owner => SECTOR_IDS.includes(owner))).toBe(true);
+      expect(owners.every(owner => ZLC_SECTOR_IDS.includes(owner))).toBe(true);
     }
   });
 });
@@ -41,8 +45,8 @@ describe('sectorOfPosition', () => {
 
 describe('top-down coverage', () => {
   it('gives every sector to 44 when only 44 is on', () => {
-    for (const sector of SECTOR_IDS) expect(coveringSector(sector, ['44'])).toBe('44');
-    expect(coverage(['44'], ['44'])).toEqual(SECTOR_IDS);
+    for (const sector of ZLC_SECTOR_IDS) expect(coveringSector(sector, ['44'])).toBe('44');
+    expect(coverage(['44'], ['44'])).toEqual(ZLC_SECTOR_IDS);
   });
 
   it('prefers the closest staffed position', () => {
@@ -63,7 +67,7 @@ describe('top-down coverage', () => {
     const rest = coverage(['44'], staffed);
     expect(four).toContain('03');
     expect(rest).toContain('33');
-    expect([...four, ...rest].sort()).toEqual(SECTOR_IDS);
+    expect([...four, ...rest].sort()).toEqual(ZLC_SECTOR_IDS);
     expect(four.filter(sector => rest.includes(sector))).toEqual([]);
   });
 });
@@ -113,5 +117,41 @@ describe('sectorAt', () => {
 
   it('treats a missing altitude as the surface', () => {
     expect(sectorAt(40.8, -110.5, undefined)).toBe('03');
+  });
+});
+
+describe('Nassau Approach and Miami Oceanic', () => {
+  it('reads the sector from the position name', () => {
+    expect(sectorOfPosition('ZMO_58_CTR')).toBe('58');
+    expect(sectorOfPosition('zmo_ctr')).toBe('58');
+    expect(sectorOfPosition('MYNN_APP')).toBe('NAS');
+    expect(sectorOfPosition('NAS_N_APP')).toBe('NAS');
+    expect(sectorsFor({ callsign: 'ZMO_58_CTR' })).toEqual(['58']);
+    for (const position of ['SLC_58_CTR', 'ZMO_44_CTR', 'MYNN_TWR', 'NAS_CTR']) expect(sectorOfPosition(position)).toBeNull();
+  });
+
+  it('keeps them apart from ZLC coverage', () => {
+    expect(coveringSector('58', ['44'])).toBeNull();
+    expect(coveringSector('NAS', ['44'])).toBeNull();
+    expect(coveringSector('44', ['58', 'NAS'])).toBeNull();
+    expect(coveringSector('NAS', ['58'])).toBe('58');
+    expect(coveringSector('NAS', ['58', 'NAS'])).toBe('NAS');
+    expect(coveringSector('58', ['NAS'])).toBeNull();
+    expect(coverage(['58'], ['58', '44'])).toEqual(['58', 'NAS']);
+  });
+
+  it('accepts them in the Sectors field', () => {
+    expect(parseSectors('nas 58')).toEqual({ sectors: ['58', 'NAS'], unknown: [] });
+    expect(cleanSectors(['NAS', '58', '44'])).toEqual(['44', '58', 'NAS']);
+    expect(checkRegistration({ callsign: 'MYNN_APP', sectors: ['NAS'] }, 5)).toBeNull();
+  });
+
+  it('finds aircraft in their airspace', () => {
+    expect(sectorAt(25.04, -77.47, 16)).toBe('NAS');
+    expect(sectorAt(25.04, -77.47, 36000)).toBe('NAS');
+    expect(sectorAt(23.5, -72, 35000)).toBe('58');
+    expect(sectorAt(26.8, -77.5, 0)).toBe('58');
+    expect(sectorAt(25.79, -80.29, 8)).toBeNull();
+    expect(sectorAt(30, -70, 35000)).toBeNull();
   });
 });

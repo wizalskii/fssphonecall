@@ -14,7 +14,7 @@ import {
 } from './utils/requests';
 import { hasValidIdentity } from './utils/user';
 import { ALLOW_PREFIX, BAN_PREFIX, LOG_PREFIX, checkBan, involves, logKey, oldestLogKey, parseAdminCids } from './utils/admin';
-import { checkPilot, loadFeed, zlcPositionOf } from './services/vatsimFeed';
+import { checkPilot, loadFeed, positionOf } from './services/vatsimFeed';
 import { isCid } from './utils/requests';
 import { canSendCloseCode, isSamePage, isStale, needsAlarm, readClientId, reconcile, sameRecord, supportsSfu } from './utils/connections';
 import type { Env } from './index';
@@ -324,8 +324,8 @@ export class LobbyDO extends DurableObject<Env> {
     if (this.requiresVatsim) {
       const feed = await loadFeed();
       // If VATSIM's feed can't be reached, nobody is turned away for it
-      if (feed && !zlcPositionOf(feed, this.callerIdOf(meta).cid)) {
-        return refuse('Connect to VATSIM as a ZLC position first');
+      if (feed && !positionOf(feed, this.callerIdOf(meta).cid)) {
+        return refuse('Connect to VATSIM as a ZLC, Nassau Approach or Miami Oceanic position first');
       }
     }
     // The page may have gone away while those checks ran
@@ -388,7 +388,7 @@ export class LobbyDO extends DurableObject<Env> {
           type: 'error',
           payload: {
             code: 'not_eligible',
-            message: check === 'offline' ? 'Connect to VATSIM as a pilot first' : 'You need to be in ZLC airspace to call',
+            message: check === 'offline' ? 'Connect to VATSIM as a pilot first' : 'You need to be in ZLC, Nassau or Miami Oceanic airspace to call',
           },
         });
         return;

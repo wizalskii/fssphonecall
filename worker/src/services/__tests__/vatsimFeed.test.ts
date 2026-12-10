@@ -1,17 +1,24 @@
 import { beforeEach, describe, it, expect } from 'vitest';
-import { isZlcPosition } from '@fssphone/shared';
-import { checkPilot, forgetFeed, loadFeed, zlcPositionOf, type Feed } from '../vatsimFeed';
+import { isSupportedPosition, isZlcPosition } from '@fssphone/shared';
+import { checkPilot, forgetFeed, loadFeed, positionOf, type Feed } from '../vatsimFeed';
 
 const feed: Feed = {
   pilots: [
     { cid: 1000001, callsign: 'DAL123', latitude: 40.7884, longitude: -111.9778, altitude: 4227 },
     { cid: 1000002, callsign: 'UAL9', latitude: 33.94, longitude: -118.4, altitude: 100 },
     { cid: 1000003, callsign: 'N123AB' },
+    { cid: 1000004, callsign: 'BHS202', latitude: 25.04, longitude: -77.47, altitude: 16 },
+    { cid: 1000005, callsign: 'AAL65', latitude: 23.5, longitude: -72, altitude: 35000 },
+    { cid: 1000006, callsign: 'N9MIA', latitude: 25.79, longitude: -80.29, altitude: 8 },
   ],
   controllers: [
     { cid: 2000001, callsign: 'SLC_44_CTR', facility: 6 },
     { cid: 2000002, callsign: 'LAX_TWR', facility: 4 },
     { cid: 2000003, callsign: 'SLC_OBS', facility: 0 },
+    { cid: 2000004, callsign: 'ZMO_58_CTR', facility: 6 },
+    { cid: 2000005, callsign: 'MYNN_APP', facility: 5 },
+    { cid: 2000006, callsign: 'MIA_CTR', facility: 6 },
+    { cid: 2000007, callsign: 'MYNN_TWR', facility: 4 },
   ],
 };
 
@@ -29,9 +36,30 @@ describe('ZLC positions', () => {
   });
 });
 
+describe('Nassau Approach and Miami Oceanic positions', () => {
+  it('accepts them along with every ZLC position', () => {
+    for (const callsign of ['ZMO_58_CTR', 'zmo_ctr', 'MYNN_APP', 'NAS_APP', 'MYNN_N_APP', 'SLC_44_CTR', 'BOI_TWR']) {
+      expect(isSupportedPosition(callsign)).toBe(true);
+    }
+  });
+
+  it('refuses other positions there and the rest of Miami', () => {
+    for (const callsign of ['MYNN_TWR', 'MYNN_GND', 'NAS_CTR', 'ZMO_OBS', 'ZMO_58_FSS', 'MIA_CTR', 'MIA_APP', 'ZMA_CTR', 'MYNN', null]) {
+      expect(isSupportedPosition(callsign)).toBe(false);
+    }
+    for (const callsign of ['ZMO_58_CTR', 'MYNN_APP']) expect(isZlcPosition(callsign)).toBe(false);
+  });
+});
+
 describe('pilot check', () => {
   it('passes a pilot connected inside ZLC airspace', () => {
     expect(checkPilot(feed, '1000001')).toBe('ok');
+  });
+
+  it('passes a pilot inside Nassau or Miami Oceanic airspace', () => {
+    expect(checkPilot(feed, '1000004')).toBe('ok');
+    expect(checkPilot(feed, '1000005')).toBe('ok');
+    expect(checkPilot(feed, '1000006')).toBe('outside');
   });
 
   it('refuses a pilot outside ZLC or without a position', () => {
@@ -47,11 +75,16 @@ describe('pilot check', () => {
 
 describe('controller check', () => {
   it('finds a controller on a ZLC position', () => {
-    expect(zlcPositionOf(feed, '2000001')).toBe('SLC_44_CTR');
+    expect(positionOf(feed, '2000001')).toBe('SLC_44_CTR');
+  });
+
+  it('finds Miami Oceanic and Nassau Approach', () => {
+    expect(positionOf(feed, '2000004')).toBe('ZMO_58_CTR');
+    expect(positionOf(feed, '2000005')).toBe('MYNN_APP');
   });
 
   it('refuses other facilities, observers, pilots and people who are offline', () => {
-    for (const cid of ['2000002', '2000003', '1000001', '9999999']) expect(zlcPositionOf(feed, cid)).toBeNull();
+    for (const cid of ['2000002', '2000003', '2000006', '2000007', '1000001', '9999999']) expect(positionOf(feed, cid)).toBeNull();
   });
 });
 
