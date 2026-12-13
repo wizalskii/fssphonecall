@@ -1,3 +1,19 @@
+/* Match the receiver's upper-left light, with a deeper finish at night. */
+.phone-page-desk {
+  --desk-shade: #23202347;
+  background:
+    linear-gradient(115deg, #d6d9e009, #15141321),
+    linear-gradient(var(--desk-shade), var(--desk-shade)),
+    #503427 url('./walnut.webp') center / cover no-repeat;
+}
+[data-theme="dark"] .phone-page-desk { --desk-shade: #0b0d16a3; }
+.phone-page-desk .phone-page-footer a {
+  padding: 6px 16px;
+  border-radius: 5px;
+  background: #170f0caa;
+  color: #fff;
+}
+
 .desk-phone {
   --desk-edge: #101113;
   --desk-ink: #e9ebee;
@@ -21,7 +37,7 @@
     linear-gradient(115deg, #525659, #35383b 42%, #292b2e);
   border: 3px solid #181a1c;
   box-shadow: inset 0 2px 2px #ffffff60, inset 0 -5px 6px #0007, 0 6px #17191b,
-    0 12px 12px #0005, 8px 30px 44px #0005;
+    1px 8px 4px #10070399, 5px 13px 12px #12070275, 13px 24px 31px #13090459;
   color: var(--desk-ink);
   font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
 }
@@ -72,7 +88,7 @@
     filter: drop-shadow(2px 4px 2px #0006);
     pointer-events: none;
   }
-  .phone-page-desk { padding-block: 26px 58px; }
+  .phone-page-desk { padding-block: 36px 24px; gap: 26px; }
   .desk-controls {
     border-top: 1px solid #101113;
     box-shadow: inset 0 1px #ffffff26;
@@ -305,7 +321,7 @@
 .desk-flash { animation: desk-flash .9s steps(1) infinite; }
 
 @media (max-width: 760px) {
-  .phone-page-desk { padding: 8px; }
+  .phone-page-desk { padding: 16px 10px 10px; }
   .desk-phone { --desk-row: 44px; grid-template-columns: clamp(46px, 15vw, 110px) minmax(0, 1fr); border-radius: 10px 10px 16px 16px; }
   .desk-cradle { padding: 30px 6px 14px; border-radius: 10px 0 0 16px; }
   .desk-brand small { font-size: 10px; }
