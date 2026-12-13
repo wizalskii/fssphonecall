@@ -311,3 +311,28 @@
   .phone-page-cell .cell-screen { border-radius: 0; }
   .phone-page-cell .cell-camera { visibility: hidden; }
 }
+
+@media (min-width:501px) {
+  .phone-page-cell[data-day=true] { background-image:url('./day.webp'); }
+  .phone-page-cell[data-aircraft="SR22"] { background-image:url('./cirrus.webp'); }
+  .phone-page-cell[data-aircraft="737"] { background-image:url('./b737.webp'); }
+  .phone-page-cell[data-aircraft="A320"] { background-image:url('./a320.webp'); }
+  .phone-page-cell[data-day=true]:is([data-aircraft="737"],[data-aircraft="SR22"],[data-aircraft="A320"]) {
+    background-color:#fbd9a72e; background-blend-mode:screen;
+  }
+  [data-finish=Titanium] .cell-frame { background:linear-gradient(125deg,#988771,#fff5df 12%,#63584b 40%,#eadbc8 90%,#625542); }
+  [data-finish=Midnight] .cell-frame { background:linear-gradient(130deg,#172231,#557195 15%,#171f2b 75%,#687d97); }
+}
+[data-wall=Blue] .cell-screen-dark::before { background:radial-gradient(ellipse at 0 90%,#65c3cc,#163d75 52%,#091128 53%); }
+[data-wall=Night] .cell-screen-dark::before { background:linear-gradient(#05102070,#07092199),url('./cockpit.webp') center/cover; }
+.cell-lock,.cell-notice { align-self:center; padding:10px 18px; background:#04122e78; border-radius:22px; backdrop-filter:blur(16px); font-size:14px; }
+.cell-lock { margin-top:auto; }
+.cell-home>.cell-lock:last-child { margin-bottom:28px; }
+.cell-notice { margin-top:24px; }
+.cell-mini { display:flex; align-items:center; justify-content:space-around; gap:8px; font-size:14px; background:#060d1ccd; backdrop-filter:blur(18px); padding:4px 12px; border-radius:24px; margin:0 10px 15px; }
+.cell-mini button:first-child { text-align:left; }
+.cell-mini button { padding:14px 0; color:white; }
+.cell-mini small { display:block; color:#b8c9dd; }
+.cell-mini button.miss { color:#ff8984; }
+.cell-status button.island { visibility:visible; background:#000; color:#59ef8c; padding-right:16px; font-size:13px; font-variant-numeric:tabular-nums; }
+.cell-status button.island::before { display:none; }

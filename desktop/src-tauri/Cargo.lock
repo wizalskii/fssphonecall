@@ -4362,6 +4362,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "vfss-phone"
 version = "1.0.0"
 dependencies = [
+ "cc",
  "serde",
  "serde_json",
  "tauri",
@@ -4370,6 +4371,8 @@ dependencies = [
  "tauri-plugin-store",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
+ "windows",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

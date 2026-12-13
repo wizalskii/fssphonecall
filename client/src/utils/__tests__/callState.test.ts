@@ -298,6 +298,12 @@ describe('controller phone', () => {
   });
 
   describe('recent calls', () => {
+    it('marks unanswered incoming calls without marking a deliberate decline as missed', () => {
+      const state = desk(...ready,
+        { type:'incoming', call:{id:'a',cid:'1'}, at:1 }, { type:'ended',callId:'a',text:'Call Ended' },
+        { type:'incoming', call:{id:'b',cid:'2'}, at:2 }, { type:'ended',callId:'b',text:'Call Declined' });
+      expect(state.recents.map(r => !!r.missed)).toEqual([false,true]);
+    });
     it('lists each caller once, newest first, and survives signing off', () => {
       const state = desk(
         ...ready,

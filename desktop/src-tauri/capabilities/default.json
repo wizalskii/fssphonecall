@@ -8,6 +8,12 @@
   },
   "permissions": [
     "core:app:allow-version",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-incoming-alert",
+    "allow-phone-keys",
+    "allow-compact-phone",
+    "allow-publish-pilot-status",
     "allow-get-settings",
     "allow-set-setting",
     "allow-check-for-updates",

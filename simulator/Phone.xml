@@ -1,0 +1,5 @@
+<Project Version="2" Name="vfss-toolbar" FolderName="Packages">
+  <OutputDirectory>.</OutputDirectory>
+  <TemporaryOutputDirectory>_PackageInt</TemporaryOutputDirectory>
+  <Packages><Package>PackageDefinitions\vfss-toolbar.xml</Package></Packages>
+</Project>

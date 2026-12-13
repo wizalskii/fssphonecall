@@ -1,0 +1,7 @@
+<SimBase.Document Type="InGamePanels" version="1,0">
+  <Filename>InGamePanel_VFSS.spb</Filename>
+  <InGamePanels.InGamePanelDefinition id="PANEL_VFSS" Name="vFSS Phone"
+    url="html_ui/ingamePanels/VFSS/index.html" buttonVisible="true" icon="ICON_TOOLBAR_VFSS"
+    resizeDirections="Both" minWidth="16" minHeight="14" defaultWidth="20" defaultHeight="18"
+    defaultTop="15" defaultRight="3"/>
+</SimBase.Document>

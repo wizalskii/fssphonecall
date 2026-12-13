@@ -129,7 +129,10 @@ export default function PrivacyPolicy() {
               <h2 className="lcd-text lcd-amber text-base mb-2">9. Cookies</h2>
               <p>
                 This Service does not use cookies. Authentication tokens are stored in browser
-                local storage and are not sent to third parties.
+                local storage and are not sent to third parties. Device choices
+                and phone preferences stay on this device. Controller recents are held in memory while
+                the phone is open. Optional desktop alerts contain no caller details. The optional
+                simulator link sends only the call phase, mute and hold flags to the local simulator.
               </p>
             </section>
 

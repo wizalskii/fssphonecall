@@ -73,6 +73,35 @@ describe('VoiceSession', () => {
     vi.restoreAllMocks();
   });
 
+  it.each(['mute','hold','close'])('keeps a replacement mic silent during %s', async mode => {
+    const replacement = fakeMic();
+    const prompt = deferred<MediaStream>();
+    let disconnect!: () => void;
+    Object.assign(mic.track, { addEventListener: (_: string, cb: () => void) => { disconnect = cb; } });
+    const session = create({ openMicrophone: vi.fn().mockResolvedValueOnce(mic.stream).mockReturnValue(prompt.promise) });
+    await session.prepareMicrophone();
+    await session.start('them','call');
+    const replaceTrack = vi.fn(async () => {});
+    Object.assign(FakePeer.all[0], { getSenders: () => [{ track: mic.track, replaceTrack }] });
+    disconnect();
+    if (mode === 'mute') session.setMuted(true);
+    if (mode === 'hold') session.setHeld(true);
+    if (mode === 'close') session.close();
+    prompt.resolve(replacement.stream);
+    await prompt.promise;
+    await Promise.resolve();
+    expect(replacement.track.enabled).toBe(false);
+    expect(replaceTrack).toHaveBeenCalledTimes(mode === 'close' ? 0 : 1);
+    if (mode === 'close') expect(replacement.track.stopped).toBe(true);
+    else {
+      session.setHeld(false);
+      session.setMuted(false);
+      expect(replacement.track.enabled).toBe(true);
+    }
+    session.close();
+    expect(replacement.track.stopped).toBe(true);
+  });
+
   it('loads relay details during mic setup without starting audio or a peer', async () => {
     const prompt = deferred<MediaStream>();
     const getIceServers = vi.fn(async () => [{ urls: 'stun:example.org' }]);

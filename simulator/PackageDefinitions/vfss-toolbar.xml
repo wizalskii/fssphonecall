@@ -1,0 +1,8 @@
+<AssetPackage Name="vfss-toolbar" Version="0.1.0">
+  <ItemSettings><ContentType>MISC</ContentType><Title>vFSS Phone</Title><Manufacturer/><Creator>vFSS</Creator></ItemSettings>
+  <Flags><VisibleInStore>false</VisibleInStore><CanBeReferenced>false</CanBeReferenced></Flags>
+  <AssetGroups>
+    <AssetGroup Name="Panel"><Type>SPB</Type><AssetDir>PackageSources\Panels\</AssetDir><OutputDir>InGamePanels\</OutputDir></AssetGroup>
+    <AssetGroup Name="UI"><Type>Copy</Type><AssetDir>PackageSources\UI\</AssetDir><OutputDir>html_ui\</OutputDir></AssetGroup>
+  </AssetGroups>
+</AssetPackage>

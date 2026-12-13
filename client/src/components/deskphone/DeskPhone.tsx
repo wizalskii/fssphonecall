@@ -1,3 +1,4 @@
+import { keyClick } from '../../utils/phoneSounds';
 import { useSyncExternalStore } from 'react';
 import { MAX_LINES, ZLC_SECTOR_IDS, coverage, parseSectors, sectorOfPosition } from '@fssphone/shared';
 import type { useControllerPhone } from '../../hooks/useControllerPhone';
@@ -20,9 +21,10 @@ interface DeskPhoneProps {
   alert: string | null;
 }
 
-type Lamp = 'off' | 'green';
+type Lamp = 'off' | 'green' | 'red';
 
 function lineLamp(line: DeskLine | undefined): { lamp: Lamp; flash: boolean } {
+  if (line?.phase === 'incoming') return { lamp: 'red', flash: true };
   if (line?.held) return { lamp: 'green', flash: true };
   return { lamp: line?.phase === 'connected' ? 'green' : 'off', flash: false };
 }
@@ -83,7 +85,7 @@ export default function DeskPhone({ phone, position, onPositionChange, sectors, 
   const features: Array<{ label: string; onPress: () => void; disabled: boolean }> = [
     { label: 'Recents', onPress: phone.showRecents, disabled: !online },
     { label: 'Call back', onPress: () => lastCaller && phone.dial(lastCaller.cid), disabled: !online || !lastCaller },
-    { label: '', onPress: () => {}, disabled: true },
+    { label: phone.quiet ? 'DND on' : 'DND', onPress: phone.toggleQuiet, disabled: !online },
     { label: online ? 'Sign off' : '', onPress: phone.goOffline, disabled: !online },
   ];
 
@@ -111,7 +113,9 @@ export default function DeskPhone({ phone, position, onPositionChange, sectors, 
   };
 
   return (
-    <div className="desk-phone">
+    <div className="desk-phone" onClickCapture={event => {
+      if ((event.target as HTMLElement).closest('button:not(:disabled)')) keyClick();
+    }}>
       <Handset ringing={ringing} lifted={lifted} onAnswer={() => void phone.answer()} onHangUp={phone.hangUp} />
 
       <div className="desk-body">
@@ -129,7 +133,7 @@ export default function DeskPhone({ phone, position, onPositionChange, sectors, 
               <button key={i} type="button" className="desk-side-key" disabled={feature.disabled}
                 aria-label={feature.label || `Unused key ${i + 1}`} aria-hidden={feature.label ? undefined : true}
                 tabIndex={feature.label ? undefined : -1} onClick={feature.onPress}>
-                <span className="desk-led" />
+                <span className={i === 2 && phone.quiet ? 'desk-led desk-led-red' : 'desk-led'} />
               </button>
             ))}
           </div>

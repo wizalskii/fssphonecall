@@ -23,3 +23,10 @@
 @media (max-width: 500px) {
   .phone-page-footer { min-height: 34px; padding: 0 12px; font-size: 8px; }
 }
+
+.phone-tools { font:12px/1.5 system-ui; color:white; padding:5px 12px; border-radius:8px; background:#07121eda; text-align:center; }
+.phone-tools button { text-decoration:underline; padding:4px; }
+.phone-page:has(.phone-tools button[aria-pressed=true]) { padding:4px; gap:3px; }
+.phone-page:has(.phone-tools button[aria-pressed=true]) .phone-page-footer { display:none; }
+.phone-page:has(.phone-tools button[aria-pressed=true]) .cell-frame { height:calc(100dvh - 54px); }
+.phone-page-desk:has(.phone-tools button[aria-pressed=true]) .desk-phone { zoom:.88; }

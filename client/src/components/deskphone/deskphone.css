@@ -399,3 +399,14 @@
   .desk-flash { animation: none; }
   .desk-handset { transition: none; }
 }
+
+.desk-led-red { background:#ff4337; box-shadow:0 0 7px #ff211c; }
+.phone-page-desk[data-surface=Slate] { background:radial-gradient(ellipse at 30% 15%,#50565b,#171b21); }
+.phone-page-desk[data-surface=Leather] { background:repeating-linear-gradient(58deg,#ffffff04 0 1px,transparent 1px 3px),radial-gradient(ellipse at 35% 20%,#285047,#0c231e); }
+.phone-page-desk[data-light=Dim] { box-shadow:inset 0 0 0 100vmax #03071580; }
+.phone-page-desk[data-light=Warm] { box-shadow:inset 0 0 0 100vmax #ffaf501a; }
+[data-lcd=Low] .desk-glass { filter:brightness(.7); }
+[data-lcd=Mono] .desk-glass { filter:grayscale(1) sepia(.25) hue-rotate(55deg); }
+.desk-phone button:not(:disabled):active { translate:0 2px; filter:brightness(.82); }
+.desk-key:not(:disabled) { text-shadow:0 0 5px #d9eeff50; }
+.desk-recents li { grid-template-columns:46px 1fr auto; }

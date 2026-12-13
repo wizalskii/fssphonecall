@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Call, Controller, ErrorPayload } from '@fssphone/shared';
 import socketService from '../services/socketService';
 import { describeMicError } from '../utils/audioSettings';
@@ -19,6 +19,12 @@ function leaveCall(line: DeskLine) {
 }
 
 export function useControllerPhone() {
+  const dnd = useRef(false);
+  const [quiet, setQuiet] = useState(false);
+  const toggleQuiet = () => {
+    dnd.current = !dnd.current;
+    setQuiet(dnd.current);
+  };
   const { isConnected } = useSocket();
   const { state, ref, dispatch } = useSyncReducer(deskReducer, initialDeskState);
 
@@ -46,6 +52,8 @@ export function useControllerPhone() {
   const goOffline = useCallback(() => {
     const { lines } = ref.current;
     if (!dispatch({ type: 'go-offline' })) return;
+    dnd.current = false;
+    setQuiet(false);
     lines.forEach(leaveCall);
     socketService.send({ type: 'controller:unregister' });
   }, [dispatch, ref]);
@@ -109,7 +117,7 @@ export function useControllerPhone() {
       // A callback rings the pilot's phone, which handles it itself
       if (call.direction === 'outbound') return;
       const { id, pilotCid: cid, testCid } = call;
-      if (!dispatch({ type: 'incoming', call: { id, cid, testCid }, at: Date.now() })) {
+      if (dnd.current || !dispatch({ type: 'incoming', call: { id, cid, testCid }, at: Date.now() })) {
         socketService.send({ type: 'call:reject', payload: { callId: id } });
       }
     };
@@ -221,7 +229,7 @@ export function useControllerPhone() {
   };
 
   return {
-    isConnected, state, voice, changeVolume,
+    isConnected, state, voice, changeVolume, quiet, toggleQuiet,
     goOnline, goOffline, answer, hold, resume, pressLine, dial,
     decline: () => endSelected('Call Declined'),
     hangUp: () => endSelected('Call Ended'),
