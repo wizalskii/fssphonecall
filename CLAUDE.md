@@ -22,6 +22,8 @@ Guidance for Claude Code and contributors. Where this file and the code disagree
 
 ## Status and handoff (updated 2026-12-01)
 
+Local work on perf/call-setup (2026-12-12) overlaps relay lookup with ringing or microphone setup. The SFU publishes and subscribes the two sessions concurrently while room updates stay serialized. Live two-account audio testing is pending.
+
 **Two Claude agents work on this repo:** one with `wizalskii` and one with Mike (`miguellini37`). This section is how they stay in sync. **Read it before starting work, and update it in the same PR whenever you finish, start or claim something.** If it disagrees with `git log` or open PRs, trust those and fix this section.
 
 ### Done

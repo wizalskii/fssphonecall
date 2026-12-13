@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ICECandidateData, VoiceDescription, VoiceTransport, WebRTCSignal } from '@fssphone/shared';
 import socketService from '../services/socketService';
-import { VoiceSession } from '../services/voiceSession';
+import { requestRoutes, VoiceSession } from '../services/voiceSession';
 import { openMicrophone, routeToSavedSpeaker } from '../utils/audioSettings';
 import { getIceServers } from './useWebRTC';
 
@@ -25,6 +25,7 @@ interface UseVoiceLinesProps {
  */
 export function useVoiceLines({ onConnected, onFailed }: UseVoiceLinesProps) {
   const lines = useRef(new Map<string, Line>());
+  const ringingRoutes = useRef(new Map<string, ReturnType<typeof requestRoutes>>());
   const muted = useRef(false);
   const volumeRef = useRef(1);
   const [isMuted, setIsMuted] = useState(false);
@@ -58,7 +59,13 @@ export function useVoiceLines({ onConnected, onFailed }: UseVoiceLinesProps) {
   }, []);
 
   /** Closes every call that isn't in the list, so no mic outlives its call. */
-  const keepOnly = useCallback((callIds: string[]) => {
+  const keepOnly = useCallback((callIds: string[], ringingIds: string[]) => {
+    // Use ringing time for the relay lookup. Never request the mic before Answer.
+    const routes = ringingRoutes.current;
+    for (const id of routes.keys()) if (!ringingIds.includes(id)) routes.delete(id);
+    for (const id of ringingIds) {
+      if (!routes.has(id)) routes.set(id, requestRoutes(getIceServers));
+    }
     for (const callId of [...lines.current.keys()]) {
       if (!callIds.includes(callId)) close(callId);
     }
@@ -84,7 +91,9 @@ export function useVoiceLines({ onConnected, onFailed }: UseVoiceLinesProps) {
       onFailed: () => callbacks.current.onFailed(callId),
     });
     session.setMuted(muted.current);
-    const opened = session.prepareMicrophone().catch(err => {
+    const prefetched = ringingRoutes.current.get(callId);
+    ringingRoutes.current.delete(callId);
+    const opened = session.prepareMicrophone(prefetched).catch(err => {
       // If this attempt was already replaced or closed, its error no longer matters
       if (lines.current.get(callId)?.session !== session) return false;
       close(callId);

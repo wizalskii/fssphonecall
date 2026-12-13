@@ -196,7 +196,11 @@ export function useControllerPhone() {
   useEffect(() => {
     // Every way a call can end removes its line, and this then turns its mic off.
     // Check the latest state: a new call may have been answered since this render.
-    keepOnly(ref.current.lines.filter(line => line.phase !== 'incoming').map(line => line.id));
+    const current = ref.current.lines;
+    keepOnly(
+      current.filter(line => line.phase !== 'incoming').map(line => line.id),
+      current.filter(line => line.phase === 'incoming').map(line => line.id),
+    );
   }, [lines, keepOnly, ref]);
 
   useEffect(() => {

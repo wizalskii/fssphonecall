@@ -6,6 +6,11 @@ const CONNECT_TIMEOUT_MS = 30_000;
 /** The media server needs our network routes inside the offer, so wait briefly for the browser to find them. */
 const GATHER_TIMEOUT_MS = 2_000;
 
+/** Relay credentials only. This never opens the microphone or a peer connection. */
+export function requestRoutes(getServers: () => Promise<RTCIceServer[]>) {
+  return { requestedAt: Date.now(), servers: getServers().catch(() => []) };
+}
+
 type DirectSignal = 'webrtc:offer' | 'webrtc:answer' | 'webrtc:ice-candidate';
 type MediaServerSignal = 'voice:published' | 'voice:subscribe';
 type SignalType = DirectSignal | MediaServerSignal;
@@ -55,6 +60,8 @@ export class VoiceSession {
   private held = false;
   private live = false;
   private stream: MediaStream | null = null;
+  // The Worker issues five-minute TURN credentials. Refresh after long permission prompts.
+  private routes?: ReturnType<typeof requestRoutes>;
   private pc: RTCPeerConnection | null = null;
   private callId: string | null = null;
   private remoteId: string | null = null;
@@ -71,7 +78,10 @@ export class VoiceSession {
   constructor(private readonly options: VoiceSessionOptions) {}
 
   /** Opens the mic but keeps it silent. Returns false if the call ended while waiting. */
-  async prepareMicrophone(): Promise<boolean> {
+  async prepareMicrophone(prefetched?: ReturnType<typeof requestRoutes>): Promise<boolean> {
+    if (this.closed) return false;
+    // Overlap the credential request with mic permission and ringing. No peer or audio yet.
+    this.routes = prefetched ?? requestRoutes(this.options.getIceServers);
     const stream = await this.options.openMicrophone();
     stream.getAudioTracks().forEach(track => { track.enabled = false; });
     if (this.closed) {
@@ -92,7 +102,10 @@ export class VoiceSession {
 
     try {
       if (!this.stream) throw new Error('Microphone is not ready');
-      const iceServers = await this.options.getIceServers();
+      const routes = this.routes;
+      const iceServers = routes && Date.now() - routes.requestedAt < 240_000
+        ? await routes.servers
+        : await this.options.getIceServers();
       if (this.closed) return;
 
       if (transport === 'sfu') await this.startThroughMediaServer(iceServers, this.stream);
@@ -148,6 +161,7 @@ export class VoiceSession {
       track.stop();
     });
     this.stream = null;
+    this.routes = undefined;
     if (this.pc) {
       this.pc.ontrack = null;
       this.pc.onicecandidate = null;
@@ -223,7 +237,9 @@ export class VoiceSession {
     this.live = true;
     this.applyMute();
 
-    await pc.setLocalDescription(await pc.createOffer());
+    const description = await pc.createOffer();
+    if (this.closed) return;
+    await pc.setLocalDescription(description);
     if (this.closed) return;
     await waitForRoutes(pc, GATHER_TIMEOUT_MS);
     if (this.closed) return;

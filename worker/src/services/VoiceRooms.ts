@@ -56,6 +56,7 @@ export function roleOf(call: Call, connectionId: string): VoiceRole | null {
 export class VoiceRooms {
   /** One chain per call, because the media server needs changes to a session made one at a time. */
   private queues = new Map<string, Promise<void>>();
+  private publishing = new Map<string, Promise<void>>();
   private readonly wait: (ms: number) => Promise<void>;
 
   constructor(private readonly options: VoiceRoomsOptions) {
@@ -63,17 +64,35 @@ export class VoiceRooms {
   }
 
   publish(call: Call, role: VoiceRole, offer: SessionDescription, mid: string): Promise<void> {
-    return this.run(call, async room => {
-      if (room[role]) return; // one microphone per side
-      const { media } = this.options;
+    // Each side owns a separate SFU session. Run their requests concurrently,
+    // but serialize room updates so neither write can overwrite the other.
+    const key = call.id + ':' + role;
+    const pending = this.publishing.get(key);
+    if (pending) return pending;
+    const task = this.publishSide(call, role, offer, mid).finally(() => this.publishing.delete(key));
+    this.publishing.set(key, task);
+    return task;
+  }
+
+  private async publishSide(call: Call, role: VoiceRole, offer: SessionDescription, mid: string): Promise<void> {
+    const { media, store, isActive } = this.options;
+    try {
+      if (!isActive(call.id) || (await store.get(call.id))?.[role] || !isActive(call.id)) return;
       const sessionId = await media.createSession();
-      const trackName = `${role}-mic`;
+      if (!isActive(call.id)) return;
+      const trackName = role + '-mic';
       const answer = await media.publish(sessionId, offer, mid, trackName);
-      if (!this.options.isActive(call.id)) return;
-      room[role] = { sessionId, trackName, ready: false, subscribed: false };
-      await this.options.store.put(call.id, room);
-      this.options.send(connectionOf(call, role), { type: 'voice:published', payload: { callId: call.id, sdp: answer } });
-    });
+      await this.run(call, async room => {
+        if (room[role] || !isActive(call.id)) return;
+        room[role] = { sessionId, trackName, ready: false, subscribed: false };
+        await store.put(call.id, room);
+        if (isActive(call.id)) {
+          this.options.send(connectionOf(call, role), { type: 'voice:published', payload: { callId: call.id, sdp: answer } });
+        }
+      });
+    } catch (err) {
+      this.failed(call, err);
+    }
   }
 
   ready(call: Call, role: VoiceRole): Promise<void> {
@@ -83,7 +102,18 @@ export class VoiceRooms {
       side.ready = true;
       await this.options.store.put(call.id, room);
       if (!ROLES.every(each => room[each]?.ready)) return;
-      for (const listener of ROLES) await this.subscribe(call, room, listener);
+      const offers = await Promise.all(ROLES.map(listener => this.subscribe(call, room, listener)));
+      if (!this.options.isActive(call.id)) return;
+      for (const result of offers) {
+        if (result) room[result.listener]!.subscribed = true;
+      }
+      await this.options.store.put(call.id, room);
+      if (!this.options.isActive(call.id)) return;
+      for (const result of offers) {
+        if (result) this.options.send(connectionOf(call, result.listener), {
+          type: 'voice:subscribe', payload: { callId: call.id, sdp: result.offer },
+        });
+      }
     });
   }
 
@@ -101,7 +131,7 @@ export class VoiceRooms {
     await this.options.store.delete(callId);
   }
 
-  private async subscribe(call: Call, room: VoiceRoom, listener: VoiceRole): Promise<void> {
+  private async subscribe(call: Call, room: VoiceRoom, listener: VoiceRole) {
     const mine = room[listener];
     const theirs = room[other(listener)];
     if (!mine || !theirs || mine.subscribed) return;
@@ -110,10 +140,7 @@ export class VoiceRooms {
       try {
         const offer = await this.options.media.subscribe(mine.sessionId, theirs.sessionId, theirs.trackName);
         if (!this.options.isActive(call.id)) return;
-        mine.subscribed = true;
-        await this.options.store.put(call.id, room);
-        this.options.send(connectionOf(call, listener), { type: 'voice:subscribe', payload: { callId: call.id, sdp: offer } });
-        return;
+        return { listener, offer };
       } catch (err) {
         // The other side's first audio packets may not have arrived yet
         const canRetry = err instanceof SfuError && err.retryable && attempt < SUBSCRIBE_TRIES;
@@ -124,6 +151,15 @@ export class VoiceRooms {
     }
   }
 
+  private failed(call: Call, err: unknown): void {
+    // Log the code only. Session descriptions hold network addresses.
+    const code = err instanceof SfuError ? err.code : 'unexpected';
+    console.log(JSON.stringify({ event: 'voice_failed', code }));
+    if (!this.options.isActive(call.id)) return;
+    const failed: ServerMessage = { type: 'voice:failed', payload: { callId: call.id } };
+    for (const role of ROLES) this.options.send(connectionOf(call, role), failed);
+  }
+
   /** Runs one step for a call after its earlier steps, and tells both sides if it fails. */
   private run(call: Call, step: (room: VoiceRoom) => Promise<void>): Promise<void> {
     const previous = this.queues.get(call.id) ?? Promise.resolve();
@@ -132,12 +168,7 @@ export class VoiceRooms {
       try {
         await step((await this.options.store.get(call.id)) ?? {});
       } catch (err) {
-        // Log the code only. Session descriptions hold network addresses.
-        const code = err instanceof SfuError ? err.code : 'unexpected';
-        console.log(JSON.stringify({ event: 'voice_failed', code }));
-        if (!this.options.isActive(call.id)) return;
-        const failed: ServerMessage = { type: 'voice:failed', payload: { callId: call.id } };
-        for (const role of ROLES) this.options.send(connectionOf(call, role), failed);
+        this.failed(call, err);
       }
     });
     this.queues.set(call.id, next);
