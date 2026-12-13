@@ -10,11 +10,25 @@
   height: min(800px, calc(100dvh - 72px));
   min-height: 540px;
   box-sizing: border-box;
-  padding: 11px;
+  position: relative;
+  padding: 10px;
   border-radius: 56px;
-  background: linear-gradient(135deg, #5b5d63, #1b1c1f 18%, #111214 82%, #55575d);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .5), inset 0 0 0 2px #74767c;
+  background: linear-gradient(110deg, #161a23, #edf3ff 5%, #777f91 10%, #222735 32%, #8e94a0 70%, #fff 90%, #444957);
+  box-shadow: inset 0 0 0 1px #101218, inset 0 0 0 2px #ffffff87,
+    0 4px 5px #0004, 6px 24px 40px #0005;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+@media (min-width: 501px) {
+  .cell-frame::before, .cell-frame::after {
+    content: '';
+    position: absolute;
+    width: 3px;
+    border-radius: 2px;
+    background: linear-gradient(#bac0ca, #373c48 8%, #777e8b 90%, #252831);
+  }
+  .cell-frame::before { left: -2px; top: 23%; height: 52px; box-shadow: 0 66px #525969; }
+  .cell-frame::after { right: -2px; top: 30%; height: 85px; }
+  .cell-screen { box-shadow: 0 0 0 6px #050508, 0 0 0 7px #24252a; }
 }
 [data-theme="dark"] .cell-frame {
   --cell-bg: #000;
@@ -37,8 +51,30 @@
 }
 .cell-screen-dark {
   color: #fff;
-  background: radial-gradient(circle at 20% 10%, #4a78a8, transparent 55%),
-    radial-gradient(circle at 90% 85%, #7b5487, transparent 55%), #182a45;
+  background: #081235;
+  isolation: isolate;
+}
+.cell-screen-dark::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(transparent 60%, #05091e80), url('./dawn.jpg') center / cover;
+}
+.cell-screen-dark:has(.cell-call)::before {
+  filter: blur(32px) brightness(.65);
+  transform: scale(1.25);
+}
+.cell-call h1 { letter-spacing: -.035em; text-wrap: balance; }
+.cell-screen:has(.cell-call [role="timer"]) .cell-camera::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  width: 7px;
+  height: 7px;
+  background: #ff993b;
+  border-radius: 50%;
 }
 
 .cell-status {
@@ -51,7 +87,24 @@
   font-size: 15px;
   font-weight: 600;
 }
-.cell-camera { width: 88px; height: 25px; border-radius: 20px; background: #000; }
+.cell-camera {
+  position: relative;
+  width: 104px;
+  height: 31px;
+  border-radius: 20px;
+  background: #000;
+}
+.cell-camera::after {
+  content: '';
+  position: absolute;
+  right: 9px;
+  top: 8px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 60% 36%, #38467a, #070716 22%, #11152a 40%, #040409 58%);
+  box-shadow: inset 0 0 2px #414359;
+}
 .cell-status-icons { display: flex; justify-content: flex-end; align-items: center; gap: 5px; }
 .cell-status-icons svg { height: 11px; }
 .cell-status-icons small { font-size: 9px; white-space: nowrap; }
@@ -71,27 +124,65 @@
 
 /* Home screen */
 .cell-home { height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
-.cell-clock { padding-top: 34px; text-align: center; font-size: 18px; font-weight: 500; }
-.cell-clock time { display: block; font-size: 84px; font-weight: 600; line-height: 1.1; letter-spacing: -2px; }
+.cell-clock { padding-top: clamp(12px, 5dvh, 54px); text-shadow: 0 2px 15px #051b5344; text-align: center; font-size: 18px; font-weight: 500; }
+.cell-clock time {
+  display: block;
+  font-size: min(25vw, 98px);
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -.065em;
+  color: #ecf6ff;
+  background: linear-gradient(#fff 12%, #accfff 100%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 8px #06143c33);
+}
+.cell-clock small { font-size: .34em; margin-left: .12em; vertical-align: top; line-height: 1.65; }
+@media (forced-colors: active) {
+  .cell-clock time { -webkit-text-fill-color: currentColor; }
+}
 .cell-apps {
   display: flex;
   justify-content: center;
-  gap: 34px;
+  gap: 44px;
+  align-self: center;
   margin: 14px;
-  padding: 16px;
+  padding: 15px 32px;
   border-radius: 34px;
-  background: rgba(255, 255, 255, .18);
+  background: linear-gradient(145deg, #ffffff4a, #17204640);
+  backdrop-filter: blur(22px) saturate(165%);
 }
-.cell-apps button { display: grid; justify-items: center; gap: 6px; font-size: 12px; border-radius: 16px; }
+.cell-apps, .cell-round, .cell-app-icon {
+  box-shadow: inset 0 1px 1px #ffffffa6, inset 0 -1px 1px #ffffff50, 0 4px 12px #020a282b;
+}
+.cell-apps button { display: grid; justify-items: center; gap: 6px; font-size: 13px; font-weight: 500; text-shadow: 0 1px 4px #000; border-radius: 16px; }
 .cell-app-icon { width: 60px; height: 60px; display: grid; place-items: center; border-radius: 15px; }
 .cell-app-icon svg { width: 38px; height: 38px; }
-.cell-app-contacts { background: linear-gradient(#f5f1e8, #d8d0c0); color: #6d6558; }
-.cell-app-settings { background: linear-gradient(#8f949e, #565b65); color: #fff; }
+.cell-app-contacts {
+  position: relative;
+  background: linear-gradient(135deg, #fffef8, #d8d4ce);
+  color: #747377;
+  padding-right: 6px;
+  box-sizing: border-box;
+}
+.cell-app-contacts::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: 7px;
+  height: 72%;
+  border-radius: 3px 0 0 3px;
+  background: linear-gradient(#ff9939 33%, #48bd76 33% 66%, #338cff 66%);
+}
+.cell-app-settings { background: linear-gradient(#e3e7ec, #8c949e); color: #404753; }
+.cell-app-settings svg { width: 52px; height: 52px; filter: drop-shadow(0 1px 0 #fffd); }
 
 /* Contacts */
 .cell-contacts { padding-bottom: 12px; }
 .cell-contacts h1 { margin: 6px 18px 8px; font-size: 33px; font-weight: 700; letter-spacing: -.5px; }
 .cell-search {
+  box-shadow: inset 0 1px 2px #0001;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -163,18 +254,41 @@
 
 /* Call */
 .cell-call { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 34px 20px 30px; box-sizing: border-box; text-align: center; }
+.cell-call-avatar {
+  display: grid;
+  place-items: center;
+  width: clamp(64px, 14dvh, 116px);
+  aspect-ratio: 1;
+  margin-bottom: 18px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #c5e9ff80, #8d9eff24);
+  box-shadow: inset 0 1px 2px #fffa, inset 0 -1px 2px #fff4, 0 10px 34px #010d3326;
+}
+.cell-call-avatar svg { width: 56%; transform: rotate(35deg); }
 .cell-call-status { min-height: 27px; font-size: 18px; opacity: .9; font-variant-numeric: tabular-nums; }
 .cell-call h1 { max-width: 100%; margin-top: 4px; font-size: 33px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
 .cell-enable-audio { margin-top: 26px; padding: 11px 20px; border-radius: 22px; background: #fff; color: #182a45; font-weight: 600; }
 .cell-call-buttons { display: flex; gap: 64px; margin-top: auto; padding-top: 24px; }
-.cell-call-buttons > div { display: grid; justify-items: center; gap: 7px; font-size: 14px; }
+.cell-call-buttons > div { display: grid; justify-items: center; gap: 7px; text-transform: capitalize; font-size: 14px; }
 .cell-round { width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .2); }
 .cell-round svg { width: 34px; }
 .cell-round[aria-pressed="true"] { background: #fff; color: #182a45; }
-.cell-round-end { background: #e5342b; }
+.cell-round-end { background: linear-gradient(#ff584b, #ea2319); }
 .cell-round-answer { background: #2fb457; }
-.cell-call-hold { margin-top: 10px; padding: 3px 14px; border: 1.5px solid rgba(255, 255, 255, .6); border-radius: 4px; font-size: 14px; letter-spacing: .04em; }
+.cell-call-hold { margin-top: 10px; padding: 3px 14px; border: 1.5px solid rgba(255, 255, 255, .6); border-radius: 20px; font-size: 14px; letter-spacing: .04em; }
 .cell-round:disabled { opacity: .4; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cell-screen-dark:has(.cell-home)::before { animation: dawn-reveal 1.4s cubic-bezier(.2,.75,.3,1); }
+  .cell-apps { animation: dock-rise .65s cubic-bezier(.2,.85,.3,1.1); }
+  @keyframes dawn-reveal { from { transform: scale(1.09); opacity: .45; } }
+  @keyframes dock-rise { from { transform: translateY(24px); opacity: .2; } }
+  .cell-content > * { animation: cell-open .2s ease-out; }
+  .cell-round:active, .cell-apps button:active { transform: scale(.94); }
+  @keyframes cell-open {
+    from { opacity: .65; transform: scale(.98); }
+  }
+}
 
 /* On a real phone, fill the screen */
 @media (max-width: 500px) {

@@ -20,13 +20,11 @@ interface DeskPhoneProps {
   alert: string | null;
 }
 
-type Lamp = 'off' | 'green' | 'amber' | 'red';
+type Lamp = 'off' | 'green';
 
 function lineLamp(line: DeskLine | undefined): { lamp: Lamp; flash: boolean } {
-  if (!line) return { lamp: 'off', flash: false };
-  if (line.phase === 'incoming') return { lamp: 'amber', flash: true };
-  if (line.held) return { lamp: 'red', flash: true };
-  return { lamp: 'green', flash: false };
+  if (line?.held) return { lamp: 'green', flash: true };
+  return { lamp: line?.phase === 'connected' ? 'green' : 'off', flash: false };
 }
 
 /** What the idle screen says this position is working, counting sectors it covers for others. */
@@ -118,6 +116,9 @@ export default function DeskPhone({ phone, position, onPositionChange, sectors, 
 
       <div className="desk-body">
         <div className="desk-brand">
+          <svg aria-hidden="true" viewBox="0 0 38 20" width="38" fill="currentColor">
+            <path d="M0 3h14l5 11 5-11h14l-2 3h-9l-1 2h8l-2 3h-8l-4 8h-2l-4-8H6L4 8h8l-1-2H2Z" />
+          </svg>
           <span>vFSS</span>
           <small>Flight Service</small>
         </div>
@@ -172,7 +173,10 @@ export default function DeskPhone({ phone, position, onPositionChange, sectors, 
 
         <div className="desk-controls">
           <div className="desk-nav-row">
-            <button type="button" className="desk-key desk-oval" onClick={back} disabled={!online}>Back</button>
+            <button type="button" className="desk-key desk-oval" onClick={back} disabled={!online}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M4 11h11q6 0 6 7"/></svg>
+              Back
+            </button>
             <div className="desk-nav" role="group" aria-label="Navigation">
               <button type="button" className="desk-nav-up" aria-label="Up" disabled={!online} onClick={() => move(-1)} />
               <button type="button" className="desk-nav-select" aria-label="Select" disabled={!online} onClick={select} />
@@ -180,6 +184,9 @@ export default function DeskPhone({ phone, position, onPositionChange, sectors, 
             </div>
             <button type="button" className="desk-key desk-oval desk-release" onClick={phone.hangUp}
               disabled={!line || line.phase === 'incoming'}>
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path fill="currentColor" stroke="none" d="M1 12Q12 2 23 12v4l-5 1-2-5q-4-1-8 0l-2 5-5-1Z"/>
+              </svg>
               End
             </button>
           </div>
@@ -187,7 +194,11 @@ export default function DeskPhone({ phone, position, onPositionChange, sectors, 
           <div className="desk-lower">
             <div className="desk-volume" role="group" aria-label={`Volume ${Math.round(voice.volume * 100)}%`}>
               <button type="button" className="desk-key" aria-label="Volume down" onClick={() => phone.changeVolume(-0.1)}>−</button>
-              <span aria-hidden="true">Vol {Math.round(voice.volume * 10)}</span>
+              <span aria-hidden="true">
+                {Array.from({ length: 10 }, (_, i) => (
+                  <i key={i} className={i < Math.round(voice.volume * 10) ? 'lit' : ''} />
+                ))}
+              </span>
               <button type="button" className="desk-key" aria-label="Volume up" onClick={() => phone.changeVolume(0.1)}>+</button>
             </div>
 
@@ -197,10 +208,14 @@ export default function DeskPhone({ phone, position, onPositionChange, sectors, 
               <button type="button" className="desk-key desk-oval" aria-pressed={Boolean(line?.held)}
                 disabled={!line || (!line.held && !isLineTalking(line))}
                 onClick={() => (line?.held ? phone.resume(line.id) : phone.hold())}>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path strokeWidth="4" d="M8 5v14m8-14v14"/></svg>
                 Hold
               </button>
               <button type="button" className="desk-key desk-oval desk-mute" aria-label="Mute" aria-pressed={voice.isMuted}
                 disabled={!lifted} onClick={voice.toggleMute}>
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M9 5a3 3 0 0 1 6 0v6M9 9v2a3 3 0 0 0 4 3M5 10a7 7 0 0 0 11 6m2-3 1-3m-7 7v5m-4 0h8M2 2l20 20"/>
+                </svg>
                 Mute
               </button>
             </div>

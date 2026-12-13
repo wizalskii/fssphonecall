@@ -26,6 +26,8 @@ Local work on perf/call-setup (2026-12-12) overlaps relay lookup with ringing or
 
 **Two Claude agents work on this repo:** one with `wizalskii` and one with Mike (`miguellini37`). This section is how they stay in sync. **Read it before starting work, and update it in the same PR whenever you finish, start or claim something.** If it disagrees with `git log` or open PRs, trust those and fix this section.
 
+Local design review (2026-12-12): `feat/realistic-phones` refreshes the controller and pilot phone visuals. The handset flashes red for ringing. Line keys stay dark for incoming calls, show steady green for connected and flash green for held calls. No call logic changes. Four lines and hold already merged in #44, superseding the older claim below.
+
 ### Done
 **On `main`:**
 - #38 (Mike): dependency upgrades (Vite 8, React Router 7, Wrangler, Vitest). CI uses Node 22, and `npm audit` reports 0 warnings.

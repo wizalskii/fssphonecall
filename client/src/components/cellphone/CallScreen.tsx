@@ -29,6 +29,11 @@ export default function CallScreen({
 
   return (
     <div className="cell-call">
+      <div className="cell-call-avatar" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="currentColor">
+          <path d="M14 5Q16 -1 18 5L18.5 12 30 19V22L18.5 18.5 18 25 22 28V30L16 29 10 30V28L14 25 13.5 18.5 2 22V19L13.5 12Z"/>
+        </svg>
+      </div>
       {connected
         ? <div className="cell-call-status" role="timer">{timer}</div>
         : <div className="cell-call-status" role="status">{text}</div>}

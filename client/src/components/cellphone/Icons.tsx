@@ -35,9 +35,15 @@ export const PersonIcon = () => (
   </Icon>
 );
 
-export const SlidersIcon = () => (
-  <Icon>
-    <path d="M4 7h8m4 0h4M4 17h4m4 0h8" /><circle cx="14" cy="7" r="2" /><circle cx="10" cy="17" r="2" />
+export const GearIcon = () => (
+  <Icon strokeWidth="1.4">
+    <circle cx="12" cy="12" r="10.6" />
+    <circle cx="12" cy="12" r="6.8" />
+    <circle cx="12" cy="12" r="2.2" />
+    {Array.from({ length: 16 }, (_, i) => (
+      <path key={i} d="M12 3v2" transform={'rotate(' + i * 22.5 + ' 12 12)'} />
+    ))}
+    <path d="M12 5.2v4.6m2 3.3 4 2.2m-8-2.2-4 2.2" />
   </Icon>
 );
 
