@@ -20,6 +20,10 @@ Guidance for Claude Code and contributors. Where this file and the code disagree
 - Keep secrets on the server. Everything in the client build is public, including all `VITE_*` values.
 - The website comes first. Mike added a Tauri desktop app in `desktop/` (#39), which loads the hosted web app in its own window. Don't expand it unless the maintainers ask, and keep calls working in a normal browser.
 
+## Phone controls
+
+The phone update includes Contacts-only pilot dialing, controller DND, customization, audio recovery, optional diagnostics and Windows controls. See README.md and simulator/README.md. Preserve permission boundaries, session-only call logs and opt-in notifications, shortcuts and simulator status. Never send identity or audio through the cockpit bridge. The released cockpit preview is separate on PR #55. This branch adds the toolbar source and desktop publisher. The real SDK, simulator, Windows shell interactions and two-account audio still require testing before rollout. Desktop installers require a separate release.
+
 ## Status and handoff (updated 2026-12-01)
 
 Phone backgrounds (2026-12-12) use walnut behind the desk phone and a nighttime Cessna-inspired cockpit behind the pilot phone. At 500px and below the pilot phone stays full-screen.

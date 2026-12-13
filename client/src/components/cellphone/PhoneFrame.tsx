@@ -3,6 +3,7 @@ import { formatTime, useClock } from '../../hooks/useClock';
 import { BatteryIcon, SignalIcon } from './Icons';
 
 interface PhoneFrameProps {
+  island?: ReactNode;
   connected: boolean;
   /** Screens with a dark background need light status bar text. */
   darkScreen: boolean;
@@ -12,14 +13,14 @@ interface PhoneFrameProps {
   children: ReactNode;
 }
 
-export default function PhoneFrame({ connected, darkScreen, onHome, alert, children }: PhoneFrameProps) {
+export default function PhoneFrame({ island, connected, darkScreen, onHome, alert, children }: PhoneFrameProps) {
   const now = useClock();
   return (
     <div className="cell-frame">
       <div className={`cell-screen ${darkScreen ? 'cell-screen-dark' : ''}`}>
         <div className="cell-status">
           <span>{formatTime(now)}</span>
-          <span className="cell-camera" aria-hidden="true" />
+          {island || <span className="cell-camera" aria-hidden="true" />}
           <span className="cell-status-icons" role="img" aria-label={connected ? 'Phone has service' : 'No service'}>
             {connected ? <SignalIcon connected /> : <><small>No Service</small><SignalIcon connected={false} /></>}
             <BatteryIcon />

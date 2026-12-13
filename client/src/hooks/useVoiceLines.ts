@@ -29,6 +29,11 @@ export function useVoiceLines({ onConnected, onFailed }: UseVoiceLinesProps) {
   const muted = useRef(false);
   const volumeRef = useRef(1);
   const [isMuted, setIsMuted] = useState(false);
+  useEffect(() => {
+    const recoverOutput = () => { for (const line of lines.current.values()) void routeToSavedSpeaker(line.audio); };
+    navigator.mediaDevices?.addEventListener('devicechange', recoverOutput);
+    return () => navigator.mediaDevices?.removeEventListener('devicechange', recoverOutput);
+  }, []);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [volume, setVolumeState] = useState(1);
   const callbacks = useRef({ onConnected, onFailed });

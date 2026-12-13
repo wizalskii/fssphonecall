@@ -217,6 +217,33 @@ fn is_web_url(url: &Url) -> bool {
     matches!(url.scheme(), "http" | "https")
 }
 
+mod phone;
+
+#[tauri::command]
+fn incoming_alert(app: AppHandle, show: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    return phone::alert(&app.config().identifier, show).map_err(|e| e.to_string());
+    #[cfg(not(windows))]
+    { let _ = (app, show); Err("No native alert".into()) }
+}
+
+#[tauri::command]
+fn compact_phone(window: tauri::WebviewWindow, enabled: bool) -> Result<(), String> {
+    phone::compact(window, enabled).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn phone_keys(app: AppHandle, enabled: bool) -> bool {
+    phone::keys(app, enabled)
+}
+
+#[tauri::command]
+async fn publish_pilot_status(frame: String) -> Result<i32, String> {
+    if !phone::valid(frame.as_bytes()) { return Err("Invalid status".into()); }
+    tauri::async_runtime::spawn_blocking(move || phone::publish(frame))
+        .await.map_err(|_| "Link unavailable".to_string())
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -228,7 +255,7 @@ pub fn run() {
             set_setting,
             check_for_updates,
             install_update,
-            browser_login
+            browser_login, compact_phone, phone_keys, publish_pilot_status, incoming_alert
         ])
         .setup(|app| {
             let handle = app.handle().clone();

@@ -1,3 +1,4 @@
+import Preferences from '../components/common/Preferences';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -30,6 +31,10 @@ export default function Settings() {
   const [selectedInput, setSelectedInput] = useState(() => getSettingSync('audioInput') || '');
   const [selectedOutput, setSelectedOutput] = useState(() => getSettingSync('audioOutput') || '');
 
+  const [micError, setMicError] = useState('');
+  const [level, setLevel] = useState(0);
+  const [replay, setReplay] = useState(true);
+  const cancelTest = useRef<() => void>(() => {});
   // Mic test state
   const [micTesting, setMicTesting] = useState(false);
   const [micTestPhase, setMicTestPhase] = useState<'idle' | 'recording' | 'playing'>('idle');
@@ -68,6 +73,7 @@ export default function Settings() {
   // Cleanup mic test on unmount
   useEffect(() => {
     return () => {
+      cancelTest.current();
       const ref = micTestRef.current;
       if (ref.stream) {
         ref.stream.getTracks().forEach(t => t.stop());
@@ -86,10 +92,6 @@ export default function Settings() {
   useEffect(() => {
     async function loadDevices() {
       try {
-        // Need to request permission first to get labels
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach(t => t.stop());
-
         const devices = await navigator.mediaDevices.enumerateDevices();
         setAudioInputs(devices.filter(d => d.kind === 'audioinput'));
         setAudioOutputs(devices.filter(d => d.kind === 'audiooutput'));
@@ -98,6 +100,12 @@ export default function Settings() {
       }
     }
     loadDevices();
+    navigator.mediaDevices?.addEventListener('devicechange', loadDevices);
+    window.addEventListener('mic-labels', loadDevices);
+    return () => {
+      navigator.mediaDevices?.removeEventListener('devicechange', loadDevices);
+      window.removeEventListener('mic-labels', loadDevices);
+    };
   }, []);
 
   // Handle input device change
@@ -115,6 +123,34 @@ export default function Settings() {
   // Test microphone: record 3s then play back
   const testMic = useCallback(async () => {
     if (micTesting) return;
+    let cancelled = false;
+    let input: MediaStream | undefined;
+    let output: HTMLAudioElement | undefined;
+    let meter: AudioContext | undefined;
+    let url = '';
+    let frame = 0;
+    const stopInput = () => {
+      input?.getTracks().forEach(t => t.stop());
+      cancelAnimationFrame(frame);
+      if (meter && meter.state !== 'closed') void meter.close();
+    };
+    const cleanup = () => {
+      cancelled = true;
+      stopInput();
+      output?.pause();
+      if (url) URL.revokeObjectURL(url);
+      window.removeEventListener('pagehide', cleanup);
+    };
+    cancelTest.current = cleanup;
+    window.addEventListener('pagehide', cleanup);
+    const finish = () => {
+      if (cancelled) return;
+      cleanup();
+      setLevel(0);
+      setMicTesting(false);
+      setMicTestPhase('idle');
+    };
+    setMicError('');
     setMicTesting(true);
     setMicTestPhase('recording');
 
@@ -123,7 +159,25 @@ export default function Settings() {
         audio: selectedInput ? { deviceId: { exact: selectedInput } } : true,
       };
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      input = stream;
+      if (cancelled) return stopInput();
+      window.dispatchEvent(new Event('mic-labels'));
+      meter = new AudioContext();
+      const analyser = meter.createAnalyser();
+      meter.createMediaStreamSource(stream).connect(analyser);
+      const samples = new Uint8Array(analyser.fftSize);
+      const measure = () => {
+        analyser.getByteTimeDomainData(samples);
+        setLevel(Math.min(100, Math.max(...samples.map(n => Math.abs(n-128))) * 2));
+        frame = requestAnimationFrame(measure);
+      };
+      measure();
+      if (!replay) {
+        setTimeout(finish, 3000);
+        return;
+      }
       const recorder = new MediaRecorder(stream);
+      recorder.onerror = finish;
       const chunks: Blob[] = [];
       micTestRef.current = { stream, recorder, chunks };
 
@@ -132,12 +186,13 @@ export default function Settings() {
       };
 
       recorder.onstop = () => {
-        stream.getTracks().forEach(t => t.stop());
+        stopInput();
+        if (cancelled) return;
         setMicTestPhase('playing');
 
         const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
+        url = URL.createObjectURL(blob);
+        const audio = output = new Audio(url);
 
         // Set output device if supported
         if (selectedOutput && 'setSinkId' in audio) {
@@ -145,28 +200,20 @@ export default function Settings() {
             .setSinkId(selectedOutput).catch(() => {});
         }
 
-        audio.onended = () => {
-          URL.revokeObjectURL(url);
-          setMicTesting(false);
-          setMicTestPhase('idle');
-        };
-        audio.play().catch(() => {
-          setMicTesting(false);
-          setMicTestPhase('idle');
-        });
+        audio.onended = audio.onerror = finish;
+        audio.play().catch(finish);
       };
 
       recorder.start();
       setTimeout(() => {
-        if (recorder.state === 'recording') {
-          recorder.stop();
-        }
+        if (recorder.state === 'recording') recorder.stop();
+        stopInput();
       }, 3000);
     } catch {
-      setMicTesting(false);
-      setMicTestPhase('idle');
+      if (!cancelled) setMicError('Unable to test this microphone. Check device access and selection.');
+      finish();
     }
-  }, [micTesting, selectedInput, selectedOutput]);
+  }, [micTesting, selectedInput, selectedOutput, replay]);
 
   // Test speakers: play 440Hz tone for 0.5s
   const testSpeakers = useCallback(async () => {
@@ -233,6 +280,7 @@ export default function Settings() {
             <div className="screw" />
           </div>
 
+          <Preferences outputs={audioOutputs} />
           {/* Audio Input */}
           <div className="mb-5">
             <div className="panel-label mb-2">Audio Input</div>
@@ -249,19 +297,23 @@ export default function Settings() {
                 </option>
               ))}
             </select>
+            <label className="text-sm"><input type="checkbox" checked={replay} disabled={micTesting}
+              onChange={e => setReplay(e.target.checked)} /> Play back test</label>
+            {micTestPhase === 'recording' && <meter className="w-full" aria-label="Microphone level" max={100} value={level} />}
             <button
               onClick={testMic}
               disabled={micTesting}
               className="hw-btn px-3 py-1 text-xs text-gray-400 w-full"
             >
               {micTestPhase === 'recording'
-                ? 'RECORDING (3s)...'
+                ? (replay ? 'RECORDING (3s)...' : 'MEASURING (3s)...')
                 : micTestPhase === 'playing'
                   ? 'PLAYING BACK...'
                   : 'TEST MIC'}
             </button>
           </div>
 
+          {micError && <p role="alert">{micError}</p>}
           {/* Audio Output */}
           <div className="mb-5">
             <div className="panel-label mb-2">Audio Output</div>

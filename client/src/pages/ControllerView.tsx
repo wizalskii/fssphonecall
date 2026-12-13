@@ -1,3 +1,4 @@
+import PhoneTools from '../components/common/PhoneTools';
 import { useEffect, useState } from 'react';
 import PageFooter from '../components/common/PageFooter';
 import DeskPhone from '../components/deskphone/DeskPhone';
@@ -21,7 +22,8 @@ export default function ControllerView() {
   }, [status]);
 
   return (
-    <main className="phone-page phone-page-desk">
+    <main className="phone-page phone-page-desk" data-surface={localStorage.getItem('desk')}
+      data-light={localStorage.getItem('lamp')} data-lcd={localStorage.getItem('lcd')}>
       <DeskPhone
         phone={phone}
         position={position}
@@ -31,6 +33,8 @@ export default function ControllerView() {
         alert={status?.requireConnection && !(status.type === 'controller' && status.zlc)
           ? 'Connect to VATSIM as a ZLC, Nassau Approach or Miami Oceanic position to sign on' : null}
       />
+      <PhoneTools ringing={phone.state.lines.find(line => line.phase === 'incoming')?.id}
+        answer={() => phone.answer()} mute={phone.voice.toggleMute} end={phone.hangUp} />
       <PageFooter />
     </main>
   );

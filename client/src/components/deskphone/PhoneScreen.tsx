@@ -147,7 +147,7 @@ export default function PhoneScreen({
                 <ol>
                   {recents.map((recent, i) => (
                     <li key={recent.cid} aria-current={i === recentIndex}>
-                      <span>{recent.outbound ? 'Out' : 'In'}</span>
+                      <span>{recent.outbound ? 'Out' : recent.missed ? 'Missed' : 'In'}</span>
                       <b>CID {recent.cid}</b>
                       <time>{formatTime(new Date(recent.at))}</time>
                     </li>

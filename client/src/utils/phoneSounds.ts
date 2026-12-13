@@ -1,6 +1,6 @@
 import { routeToSavedSpeaker } from './audioSettings';
 
-// Every sound is generated here. None are copied from a real phone.
+import holdUrl from './hold.mp3?url';
 
 interface Note {
   freqs: number[];
@@ -78,10 +78,23 @@ const KEYS = '123456789*0#';
 
 let ctx: AudioContext | null = null;
 let volume = 1;
+let bell: AudioContext | null = null;
+export function keyClick() {
+  if (localStorage.getItem('clicks') === 'Off' || !window.AudioContext) return;
+  enableSounds();
+  const out = ctx!.createGain();
+  out.gain.value = volume * 0.045;
+  out.connect(ctx!.destination);
+  schedule(ctx!, out, { freqs: [225, 685, 1820], start: 0, length: .025 }, ctx!.currentTime);
+  setTimeout(() => out.disconnect(), 100);
+}
 let stopCurrent: (() => void) | null = null;
 
 /** Call from a click. Browsers block sound until the user interacts with the page. */
 export function enableSounds(): void {
+  bell ??= new AudioContext();
+  if (bell.state === 'suspended') void bell.resume();
+  void routeToSavedSpeaker(bell, localStorage.getItem('ringDevice') ?? undefined);
   ctx ??= new AudioContext();
   if (ctx.state === 'suspended') void ctx.resume();
   void routeToSavedSpeaker(ctx);
@@ -107,12 +120,12 @@ function schedule(audio: AudioContext, output: AudioNode, note: Note, from: numb
   });
 }
 
-function loop(pattern: Pattern): void {
+function loop(pattern: Pattern, ringing = false): void {
   stopTones();
   enableSounds();
-  const audio = ctx!;
+  const audio = ringing ? bell! : ctx!;
   const output = audio.createGain();
-  output.gain.value = pattern.volume * volume;
+  output.gain.value = pattern.volume * (ringing ? Number(localStorage.getItem('ringVolume') ?? 80) / 100 : volume);
   output.connect(audio.destination);
 
   let playing: OscillatorNode[] = [];
@@ -129,12 +142,38 @@ function loop(pattern: Pattern): void {
   };
 }
 
-export const startOfficeRing = () => loop(OFFICE_RING);
+function ring(defaultPattern: Pattern) {
+  const tone = localStorage.getItem('ringtone');
+  loop(tone === 'Chime' ? CELL_RING : tone === 'Trill' ? OFFICE_RING : tone === 'Beacon'
+    ? { volume: .12, repeat: 3, notes: [523,659,784,1047].map((f,i) => ({freqs:[f], start:i*.14, length:.23})) }
+    : defaultPattern, true);
+}
+
+export const startOfficeRing = () => ring(OFFICE_RING);
 export const startRingback = () => loop(RINGBACK);
 export const startBusyTone = () => loop(BUSY);
-export const startCellRing = () => loop(CELL_RING);
+export const startCellRing = () => ring(CELL_RING);
 export const startCallWaiting = () => loop(CALL_WAITING);
-export const startHoldMusic = () => loop(holdMusic());
+export function startHoldMusic(): void {
+  stopTones();
+  const music = new Audio(holdUrl);
+  music.loop = true;
+  music.volume = 0.36 * volume;
+  const stop = () => {
+    music.onerror = null;
+    music.pause();
+    music.removeAttribute('src');
+    music.load();
+  };
+  stopCurrent = stop;
+  const fallback = () => {
+    if (stopCurrent === stop) loop(holdMusic());
+  };
+  music.onerror = fallback;
+  void routeToSavedSpeaker(music).then(() => {
+    if (stopCurrent === stop) return music.play();
+  }).catch(fallback);
+}
 
 export function stopTones(): void {
   stopCurrent?.();

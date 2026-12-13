@@ -2,6 +2,23 @@ import type {
   ClientMessage, ICECandidateData, VoiceDescription, VoiceTransport, WebRTCSignal,
 } from '@fssphone/shared';
 
+const activePeers = new Set<RTCPeerConnection>();
+export async function diagnostics() {
+  return Promise.all([...activePeers].map(async pc => {
+    const stats = await pc.getStats();
+    let latency = '–', loss = '–';
+    stats.forEach(report => {
+      if (report.type === 'candidate-pair' && report.nominated && report.currentRoundTripTime != null)
+        latency = Math.round(report.currentRoundTripTime * 1000) + ' ms';
+      if (report.type === 'inbound-rtp' && report.packetsReceived > 0 && report.packetsLost != null) {
+        const lost = Math.max(0, report.packetsLost);
+        loss = (100 * lost / (lost + report.packetsReceived)).toFixed(1) + '% loss';
+      }
+    });
+    return [pc.connectionState, latency, loss].join(' · ');
+  }));
+}
+
 const CONNECT_TIMEOUT_MS = 30_000;
 /** The media server needs our network routes inside the offer, so wait briefly for the browser to find them. */
 const GATHER_TIMEOUT_MS = 2_000;
@@ -59,6 +76,7 @@ export class VoiceSession {
   private muted = false;
   private held = false;
   private live = false;
+  private replacing: MediaStream | null = null;
   private stream: MediaStream | null = null;
   // The Worker issues five-minute TURN credentials. Refresh after long permission prompts.
   private routes?: ReturnType<typeof requestRoutes>;
@@ -89,6 +107,7 @@ export class VoiceSession {
       return false;
     }
     this.stream = stream;
+    this.watchMic(stream);
     return true;
   }
 
@@ -154,6 +173,8 @@ export class VoiceSession {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    this.replacing?.getTracks().forEach(t => t.stop());
+    this.replacing = null;
     this.live = false;
     this.clearConnectTimer();
     this.stream?.getTracks().forEach(track => {
@@ -167,6 +188,7 @@ export class VoiceSession {
       this.pc.onicecandidate = null;
       this.pc.onconnectionstatechange = null;
       this.pc.close();
+      activePeers.delete(this.pc);
       this.pc = null;
     }
     this.earlySignals = [];
@@ -177,6 +199,7 @@ export class VoiceSession {
   private async startDirect(iceServers: RTCIceServer[], stream: MediaStream): Promise<void> {
     const pc = new RTCPeerConnection({ iceServers, iceCandidatePoolSize: 10 });
     this.pc = pc;
+    activePeers.add(pc);
     pc.ontrack = (event) => {
       if (!this.closed) this.options.onRemoteStream(event.streams[0]);
     };
@@ -215,6 +238,7 @@ export class VoiceSession {
   private async startThroughMediaServer(iceServers: RTCIceServer[], stream: MediaStream): Promise<void> {
     const pc = new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' });
     this.pc = pc;
+    activePeers.add(pc);
     pc.ontrack = (event) => {
       if (this.closed) return;
       this.options.onRemoteStream(event.streams[0] ?? new MediaStream([event.track]));
@@ -332,6 +356,41 @@ export class VoiceSession {
     this.reported = true;
     this.clearConnectTimer();
     this.options.onConnected();
+  }
+
+  private watchMic(stream: MediaStream) {
+    const track = stream.getAudioTracks()[0];
+    track?.addEventListener?.('ended', () => {
+      if (this.closed || this.stream !== stream) return;
+      const sender = this.pc?.getSenders().find(s => s.track === track);
+      if (!sender || !this.live) return this.fail();
+      void this.recover(stream, sender);
+    }, { once: true });
+  }
+
+  private async recover(previous: MediaStream, sender: RTCRtpSender) {
+    let replacement: MediaStream | undefined;
+    try {
+      replacement = await this.options.openMicrophone();
+      replacement.getTracks().forEach(track => { track.enabled = false; });
+      if (this.closed || previous !== this.stream) return;
+      const [track] = replacement.getAudioTracks();
+      if (!track) throw new Error('No replacement microphone');
+      this.replacing = replacement;
+      await sender.replaceTrack(track);
+      if (this.closed || previous !== this.stream) return;
+      if (track.readyState === 'ended') throw new Error('Replacement microphone disconnected');
+      this.stream = replacement;
+      replacement = undefined;
+      previous.getTracks().forEach(t => t.stop());
+      this.watchMic(this.stream);
+      this.applyMute();
+    } catch {
+      if (this.stream === previous) this.fail();
+    } finally {
+      this.replacing = null;
+      replacement?.getTracks().forEach(t => t.stop());
+    }
   }
 
   private applyMute(): void {

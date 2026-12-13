@@ -153,6 +153,7 @@ export interface DeskLine {
 }
 
 export interface RecentCall {
+  missed?: boolean;
   cid: string;
   at: number;
   outbound: boolean;
@@ -234,7 +235,11 @@ export function deskReducer(state: DeskState, action: DeskAction): DeskState {
     const selectedId = state.selectedId === callId
       ? (lines.find(isLineTalking) ?? lines.find(line => line.phase === 'incoming') ?? lines[0])?.id ?? null
       : state.selectedId;
-    return { ...state, lines, selectedId, notice };
+    const line = find(callId);
+    const recents = line?.phase === 'incoming' && notice !== 'Call Declined'
+      ? state.recents.map(r => r.cid === line.cid && !r.outbound ? { ...r, missed: true } : r)
+      : state.recents;
+    return { ...state, lines, selectedId, notice, recents };
   };
   const newLine = (call: { id: string; cid: string; testCid?: boolean }, outbound: boolean): DeskLine => ({
     id: call.id, cid: call.cid, testCid: Boolean(call.testCid), outbound,

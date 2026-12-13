@@ -1,9 +1,9 @@
-import { useCallTimer } from '../../hooks/useCallTimer';
 import { isPilotBeingCalled, isPilotInCall, type PilotState } from '../../utils/callState';
 import { callDisplayName } from '../../utils/contacts';
 import { AnswerIcon, EndIcon, MuteIcon } from './Icons';
 
 interface CallScreenProps {
+  elapsed: string;
   call: PilotState;
   isMuted: boolean;
   audioBlocked: boolean;
@@ -14,12 +14,11 @@ interface CallScreenProps {
 }
 
 export default function CallScreen({
-  call, isMuted, audioBlocked, onToggleMute, onEnableAudio, onAnswer, onEnd,
+  elapsed, call, isMuted, audioBlocked, onToggleMute, onEnableAudio, onAnswer, onEnd,
 }: CallScreenProps) {
   const connected = call.phase === 'connected';
   const inCall = isPilotInCall(call.phase);
   const beingCalled = isPilotBeingCalled(call.phase);
-  const timer = useCallTimer(connected);
 
   const text = {
     idle: '', 'requesting-mic': 'calling…', dialing: 'calling…', ringing: 'calling…',
@@ -35,7 +34,7 @@ export default function CallScreen({
         </svg>
       </div>
       {connected
-        ? <div className="cell-call-status" role="timer">{timer}</div>
+        ? <div className="cell-call-status" role="timer">{elapsed}</div>
         : <div className="cell-call-status" role="status">{text}</div>}
       <h1>{callDisplayName(call.contact?.name)}</h1>
       {call.held && <div className="cell-call-hold" role="status">On hold</div>}

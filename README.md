@@ -12,7 +12,7 @@ vFSS Phone is a web-based Flight Service Station (FSS) phone for VATSIM, built f
 
 - Sign in with VATSIM
 - **Only S1 and above can be controllers.** The server enforces this. Any VATSIM user who can sign in can use the pilot phone.
-- **Pilots use a cell phone:** open Contacts, choose a signed-on controller and call. There's no callsign to enter, and availability isn't shown. If the controller is on another call, the pilot hears a busy tone.
+- **Pilots use a cell phone:** open Contacts, choose a signed-on controller and call. There's no callsign to enter, and availability isn't shown. Controllers can take waiting calls until their lines are full.
 - **Controllers use a desk phone:** enter a position to go online. The phone rings for incoming calls, and no frequency is needed.
 - **CID-only caller ID:** controllers see the pilot's VATSIM CID, not their name. It comes from their login, so it can't be typed in.
 - Two-way browser audio using WebRTC, like a normal phone call, with Mute on both phones
@@ -20,6 +20,23 @@ vFSS Phone is a web-based Flight Service Station (FSS) phone for VATSIM, built f
 - Works on computer and phone screens, with light and dark themes
 
 > **Your mic stays on during a call unless you mute it, even if you switch to another window.** Mute before transmitting in your flight simulator, or the other person will hear you. We recommend using a headset.
+
+### Phone controls
+
+Open **Settings → Phones and alerts**. Change the pilot cockpit, finish, wallpaper, controller desk, lighting, LCD, key clicks, ringtone, volume or output. The C172 has separate day and night scenes. Auto switches at 07:00 and 19:00 local time. Other aircraft use a daytime tint. The microphone test measures three seconds locally and can play the sample back. If a headset disconnects during a call, recovery can use the system default microphone and speaker. Mute and hold still apply.
+
+- On the pilot phone, open **Contacts**, choose a position and tap **call**. Missed-call notices open Contacts. The lock screen is visual only. Tap the green timer to minimize or restore a connected call.
+- On the controller phone, **DND** declines new incoming calls until disabled or signed off. Current lines stay connected. Flashing red means incoming, flashing green means held, and steady green means connected. Use Recents for callbacks. History stays in memory and lists the most recent call per CID.
+- Turn on **Call statistics** to see round-trip time and cumulative incoming packet loss where the browser reports them. System alerts and keyboard controls are opt-in. Use Ctrl + Shift + F7 to answer, F8 to toggle mute, and F9 to end the selected call, holding Ctrl + Shift for all three. Assign the same combinations to Stream Deck hotkey actions. The browser must be focused. The updated Windows desktop build can register these keys globally while the phone is open.
+- In the updated desktop build, **Pin mini phone** keeps a smaller window on top. Restore it before leaving if you want to keep your normal size. See [experimental MSFS setup](simulator/README.md) for the optional read-only toolbar.
+
+Pilots hear a telephone-filtered version of [Cisco Default Hold Music](https://www.youtube.com/watch?v=nLpm4aysr8I) until the controller resumes or ends the call. If playback fails, the original vFSS tune takes over. The recording is third-party material excluded from the code license.
+
+### Future idea — pilot Phone app
+
+If vFSS adds internal extensions, a separate Phone app could offer a keypad, favorites and recent calls. Keep Contacts available for direct calls by position.
+
+At controller sign-on, the server could assign a unique **five-digit vFSS extension** such as **48217**. Five digits help distinguish it from a public phone number. Eight digits are another option if more capacity is needed. Show the extension on the controller display and contact card. Route it only inside vFSS, apply existing call permissions, and expire it at sign-off. Confirm the current position before redialing a reassigned extension. Never open a device dialer or use real telephone numbers.
 
 ### Current limitations
 

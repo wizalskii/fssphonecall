@@ -64,7 +64,7 @@ export function usePilotCall() {
     onConnected: () => dispatch({ type: 'audio-connected' }),
     onFailed: () => endCall('Call Failed'),
   });
-  const { prepareMicrophone, startAudio, cleanup, setHeld } = voice;
+  const { prefetch, prepareMicrophone, startAudio, cleanup, setHeld } = voice;
 
   const call = useCallback(async (contact: Contact) => {
     if (!dispatch({ type: 'dial', contact })) return;
@@ -118,7 +118,7 @@ export function usePilotCall() {
       const position = getControllers().find(controller => controller.id === call.controllerId)?.callsign;
       if (!dispatch({ type: 'incoming', callId: call.id, contact: { id: call.controllerId, name: callDisplayName(position) } })) {
         socketService.send({ type: 'call:reject', payload: { callId: call.id } });
-      }
+      } else prefetch();
     };
     const onEstablished = (payload: unknown) => {
       const call = payload as Call;
@@ -170,7 +170,7 @@ export function usePilotCall() {
       dispatch({ type: 'disconnected' });
       stopTones();
     };
-  }, [dispatch, ref, setHeld, startAudio]);
+  }, [dispatch, prefetch, ref, setHeld, startAudio]);
 
   // Sounds and the mic follow the call state, so every way a call can end is covered
   const { phase, busy, held } = state;

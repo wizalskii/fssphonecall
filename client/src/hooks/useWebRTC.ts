@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ICECandidateData, VoiceDescription, VoiceTransport, WebRTCSignal } from '@fssphone/shared';
 import socketService from '../services/socketService';
-import { VoiceSession } from '../services/voiceSession';
+import { VoiceSession, requestRoutes } from '../services/voiceSession';
 import { openMicrophone, routeToSavedSpeaker } from '../utils/audioSettings';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
@@ -36,11 +36,18 @@ export function useWebRTC({ isInitiator, onConnected, onFailed }: UseWebRTCProps
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [isMuted, setIsMuted] = useState(false);
   const [isHeld, setIsHeld] = useState(false);
+  useEffect(() => {
+    const recoverOutput = () => { if (audioRef.current?.srcObject) void routeToSavedSpeaker(audioRef.current); };
+    navigator.mediaDevices?.addEventListener('devicechange', recoverOutput);
+    return () => navigator.mediaDevices?.removeEventListener('devicechange', recoverOutput);
+  }, []);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [volume, setVolume] = useState(1);
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const session = useRef<VoiceSession | null>(null);
+  const warm = useRef<ReturnType<typeof requestRoutes> | undefined>(undefined);
+  const prefetch = useCallback(() => { warm.current = requestRoutes(getIceServers); }, []);
   const muted = useRef(false);
   const callbacks = useRef({ onConnected, onFailed });
   callbacks.current = { onConnected, onFailed };
@@ -71,7 +78,9 @@ export function useWebRTC({ isInitiator, onConnected, onFailed }: UseWebRTCProps
     });
     session.current = current;
     try {
-      return await current.prepareMicrophone();
+      const routes = warm.current;
+      warm.current = undefined;
+      return await current.prepareMicrophone(routes && Date.now() - routes.requestedAt < 30000 ? routes : undefined);
     } catch (err) {
       // If this attempt was already canceled, its error no longer matters
       if (session.current !== current) return false;
@@ -154,6 +163,6 @@ export function useWebRTC({ isInitiator, onConnected, onFailed }: UseWebRTCProps
     audioRef, audioBlocked, playRemoteAudio,
     isMuted, toggleMute, setHeld,
     volume, setVolume,
-    prepareMicrophone, startAudio, cleanup,
+    prefetch, prepareMicrophone, startAudio, cleanup,
   };
 }

@@ -22,12 +22,12 @@ export async function openMicrophone(): Promise<MediaStream> {
 }
 
 /** Sends sound to the saved speaker. Browsers that can't choose one keep their default. */
-export async function routeToSavedSpeaker(target: HTMLMediaElement | AudioContext): Promise<void> {
+export async function routeToSavedSpeaker(target: HTMLMediaElement | AudioContext, id = getSavedOutput()): Promise<void> {
   const sink = target as unknown as { setSinkId?: (id: string) => Promise<void> };
   try {
-    await sink.setSinkId?.(getSavedOutput());
+    await sink.setSinkId?.(id);
   } catch {
-    // The saved speaker is missing or blocked
+    if (id) await sink.setSinkId?.('').catch(() => {});
   }
 }
 
