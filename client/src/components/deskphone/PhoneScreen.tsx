@@ -100,6 +100,7 @@ export default function PhoneScreen({
   const { phase, lines, notice, reconnecting, view, recents, recentIndex, dial, dialing } = state;
   const line = selectedLine(state);
 
+  const idle = phase === 'ready' && view !== 'recents' && !dial && !dialing && !line;
   const idleStatus = {
     offline: isConnected ? 'Signed off' : 'Connecting to network…',
     registering: reconnecting ? 'Reconnecting…' : 'Signing on…',
@@ -110,9 +111,11 @@ export default function PhoneScreen({
     <div className="desk-screen">
       <div className="desk-screen-top">
         <span>{phase === 'offline' ? 'vFSS' : state.position}</span>
-        <time>
-          {formatDate(now, { month: 'short', day: 'numeric' })} {formatTime(now)}
-        </time>
+        {idle ? <span>{MAX_LINES - lines.length} of {MAX_LINES} lines free</span> : (
+          <time>
+            {formatDate(now, { month: 'short', day: 'numeric' })} {formatTime(now)}
+          </time>
+        )}
       </div>
       {alert && <div className="desk-screen-alert" role="alert">{alert}</div>}
 
@@ -163,6 +166,9 @@ export default function PhoneScreen({
             <div className="desk-idle">
               <div className="desk-detail-status" role="status">{idleStatus}</div>
               {phase === 'ready' && (
+                <time className="desk-idle-time">{formatTime(now)}</time>
+              )}
+              {phase === 'ready' && (
                 <div className="desk-idle-date">
                   {formatDate(now, { weekday: 'long', month: 'long', day: 'numeric' })}
                 </div>
@@ -187,7 +193,7 @@ export default function PhoneScreen({
                 <b>{each.cid}</b>
                 <span>{each.connectedAt !== null && !each.held ? callTime(each, now) : lineStatus(each).replace('…', '')}</span>
               </li>
-            ) : <li key={i} className="desk-rail-empty" />;
+            ) : <li key={i} className="desk-rail-empty">Line {i + 1}</li>;
           })}
         </ul>}
       </div>

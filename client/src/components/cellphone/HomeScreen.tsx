@@ -1,5 +1,5 @@
 import { formatDate, formatTime, useClock } from '../../hooks/useClock';
-import { PersonIcon, SlidersIcon } from './Icons';
+import { PersonIcon, GearIcon } from './Icons';
 
 interface HomeScreenProps {
   onOpenContacts: () => void;
@@ -12,7 +12,7 @@ export default function HomeScreen({ onOpenContacts, onOpenSettings }: HomeScree
     <div className="cell-home">
       <div className="cell-clock">
         <div>{formatDate(now, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-        <time>{formatTime(now)}</time>
+        <time>{formatTime(now).slice(0, 5)}<small>Z</small></time>
       </div>
       <div className="cell-apps">
         <button type="button" onClick={onOpenContacts}>
@@ -20,7 +20,7 @@ export default function HomeScreen({ onOpenContacts, onOpenSettings }: HomeScree
           Contacts
         </button>
         <button type="button" onClick={onOpenSettings}>
-          <span className="cell-app-icon cell-app-settings"><SlidersIcon /></span>
+          <span className="cell-app-icon cell-app-settings"><GearIcon /></span>
           Settings
         </button>
       </div>

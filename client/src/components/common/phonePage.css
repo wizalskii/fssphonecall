@@ -8,7 +8,7 @@
   gap: 12px;
   padding: 16px;
   box-sizing: border-box;
-  background: var(--console-bg);
+  background: radial-gradient(ellipse at 46% 32%, #ffffff15, transparent 72%), var(--console-bg);
 }
 .phone-page-footer {
   display: flex;
