@@ -19,6 +19,13 @@
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 @media (min-width: 501px) {
+  .phone-page-cell {
+    background: #0a101d url('./cockpit.webp') center 38% / cover no-repeat;
+  }
+  .phone-page-cell .phone-page-footer a {
+    color: white;
+    text-shadow: 0 1px 4px #000;
+  }
   .cell-frame::before, .cell-frame::after {
     content: '';
     position: absolute;
