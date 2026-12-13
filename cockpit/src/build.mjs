@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import wabt from 'wabt';
+const compiler=await wabt();
+const source=fs.readFileSync('src/bridge.wat','utf8');
+const module=compiler.parseWat('bridge.wat',source);
+module.resolveNames(); module.validate();
+const bytes=Buffer.from(module.toBinary({}).buffer);
+const pkg='Community/vfss-cockpit';
+const file='modules/vfss-cockpit.wasm';
+fs.mkdirSync(pkg+'/modules',{recursive:true});
+fs.writeFileSync(pkg+'/'+file,bytes);
+const json=(name,value)=>fs.writeFileSync(pkg+'/'+name+'.json',JSON.stringify(value,null,2)+'\n');
+json('manifest',{dependencies:[],content_type:'MISC',title:'vFSS Cockpit Companion',manufacturer:'',creator:'vFSS',package_version:'0.1.0',minimum_game_version:'1.0.0',release_notes:{neutral:{LastUpdate:'Read-only prototype',OlderHistory:''}}});
+const date=Number((BigInt(Math.trunc(fs.statSync(pkg+'/'+file).mtimeMs))+11644473600000n)*10000n);
+json('layout',{content:[{path:file,size:bytes.length,date}]});
+const api=fs.readFileSync('src/desktop.mjs','utf8').replaceAll('export ','');
+const html=fs.readFileSync('src/panel.html','utf8').replace('/*BRIDGE*/',api).replace('WASM_BYTES',bytes.toString('base64'));
+fs.writeFileSync('Open cockpit.html',html);

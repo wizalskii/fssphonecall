@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>vFSS | Cockpit companion</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#28313c,#090d11 80%);color:#dce0e4;font:15px 'Segoe UI',sans-serif}
+main{width:min(610px,95vw);padding:26px}header,footer,.line{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}header{margin-bottom:20px}b{font-size:22px;letter-spacing:1px}small,footer,legend{font:12px Consolas,monospace;letter-spacing:1px;color:#a8b6c3}
+article{border-radius:15px;background:linear-gradient(140deg,#52585b,#202428);padding:23px;box-shadow:inset 0 1px 2px #ffffff90,0 5px #0a0c0e,0 24px 48px #0007}
+section{background:radial-gradient(ellipse at 20% 0%,#20241f,#090f10);border:8px solid #111316;border-radius:8px;box-shadow:0 1px #ffffff3a,inset 0 2px 6px black;padding:20px;color:#ffbf71;font:15px Consolas,monospace}
+h1{margin:26px 0;font:clamp(22px,6vw,42px) Consolas,monospace;text-shadow:0 0 14px #ff9e3138}
+#lamp{color:#a6e6bc}.line:last-child{font-size:13px;color:#f6ce99}
+fieldset{border:0;margin:24px 0 3px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:11px}legend{margin-bottom:12px;color:#dadcdf}
+button{cursor:pointer;background:linear-gradient(#444a4f,#232629);box-shadow:inset 0 1px #ffffff50,0 3px 3px #000a;border:1px solid #101215;border-radius:6px;min-height:44px;font:600 14px 'Segoe UI';color:white}
+button:active{transform:translateY(2px)}button[aria-pressed=true]{color:#ffbf71;border-color:#ffc380}button:disabled{color:#899097;cursor:default}button:focus-visible{outline:2px solid #ffc26d}
+footer{margin-top:23px}p{color:#adb7c2;line-height:1.5;font-size:14px}
+</style>
+<main><header><b>vFSS</b><small>COCKPIT COMPANION &nbsp; / &nbsp; 01</small></header>
+<article><section aria-live="polite"><div class="line"><span>FLIGHT SERVICE</span><span id="lamp">LOADING</span></div>
+<h1 id="phase">STANDBY</h1><div class="line"><span id="mic">MIC &mdash;</span><span id="hold">HOLD &mdash;</span><span id="clock"></span></div></section>
+<fieldset disabled><legend>OFFLINE TEST CONTROLS</legend>
+<button id="dial">Dial</button><button id="incoming">Incoming</button><button id="answer">Answer</button>
+<button id="mute">Mute</button><button id="pause">Hold</button><button id="end">End</button></fieldset></article>
+<footer><span id="wire">WASM</span><span>LOCAL SIMULATION</span></footer>
+<p>Select Dial to simulate an outbound call, or Incoming to try a callback. These controls never open your microphone or contact a controller.</p></main>
+<script>
+/*BRIDGE*/
+const $=id=>document.getElementById(id);
+let wasm, callback, timer, phase='idle', held=false, muted=false, start=0;
+const text=ptr=>{const m=new Uint8Array(wasm.memory.buffer);return new TextDecoder().decode(m.subarray(ptr,m.indexOf(0,ptr)))};
+const env={
+ fsCommBusRegister(p,i){if(text(p)!==inputEvent)return 0;callback=wasm.__indirect_function_table.get(i);return 1},
+ fsCommBusUnregisterAll(){callback=null;return 1},
+ fsCommBusCall(p,data,n,dest){
+  if(text(p)!==outputEvent||dest!==1||n!==4)return 0;
+  const frame=text(data), s=decode(frame);if(!s)return 0;
+  $('lamp').textContent='WASM OK';$('wire').textContent='FRAME  '+frame;
+  $('phase').textContent=s.held?'ON HOLD':s.phase==='idle'?'READY':s.phase.replace('-',' ').toUpperCase();
+  const live=s.phase==='connected', idle=s.phase==='idle';
+  $('mic').textContent=live?(s.muted||s.held?'MIC SILENT':'MIC ON'):'MIC OFF';
+  $('hold').textContent=s.held?'HOLD ON':'HOLD OFF';
+  $('dial').disabled=$('incoming').disabled=!idle;
+  $('answer').disabled=s.phase!=='incoming';$('end').disabled=idle||s.phase==='ended';
+  $('mute').disabled=$('pause').disabled=!live;
+  $('mute').setAttribute('aria-pressed',s.muted);$('pause').setAttribute('aria-pressed',s.held);
+  $('end').textContent=s.phase==='incoming'?'Decline':'End';return 1
+ }};
+function refresh(){
+ const frame=encode({isConnected:true,state:{phase,held},voice:{isMuted:muted}});
+ const ptr=wasm.malloc(4);new Uint8Array(wasm.memory.buffer,ptr,4).set(new TextEncoder().encode(frame+'\0'));
+ callback(ptr,4,0);wasm.free(ptr);
+}
+function change(next){
+ clearTimeout(timer);phase=next;
+ if(next==='connected')start=Date.now();else{muted=false;held=false;start=0}
+ refresh();tick();
+ const following={dialing:'ringing',ringing:'connecting',answering:'connecting',connecting:'connected',ended:'idle'}[phase];
+ if(following)timer=setTimeout(()=>change(following),phase==='ringing'?1500:650)
+}
+function tick(){const t=start?Math.floor((Date.now()-start)/1000):0;$('clock').textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
+$('dial').onclick=()=>change('dialing');$('incoming').onclick=()=>change('incoming');$('answer').onclick=()=>change('answering');
+$('mute').onclick=()=>{muted=!muted;refresh()};$('pause').onclick=()=>{held=!held;refresh()};$('end').onclick=()=>change('ended');
+WebAssembly.instantiate(Uint8Array.from(atob('WASM_BYTES'),c=>c.charCodeAt(0)),{env}).then(({instance})=>{
+ wasm=instance.exports;wasm.module_init();change('idle');document.querySelector('fieldset').disabled=false;setInterval(tick,500)
+}).catch(()=>{$('lamp').textContent='LOAD FAILED'});
+</script></html>
