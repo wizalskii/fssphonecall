@@ -33,8 +33,8 @@ vFSS Phone is a web-based Flight Service Station (FSS) phone for VATSIM, built f
 
 1. A controller enters a position and goes online.
 2. A pilot chooses that position in Contacts and calls.
-3. When the controller answers, the server helps the two browsers connect.
-4. Audio travels directly between the browsers, or through a TURN relay when needed.
+3. While the phone rings, the controller browser requests relay credentials. It waits for Answer before opening the microphone.
+4. After the call is established, the browsers connect through the configured Cloudflare Realtime SFU or use a direct connection with TURN relay support.
 
 | Part | Technology |
 |---|---|

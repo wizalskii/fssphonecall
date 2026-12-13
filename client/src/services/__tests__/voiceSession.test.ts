@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage } from '@fssphone/shared';
-import { VoiceSession, type VoiceSessionOptions } from '../voiceSession';
+import { requestRoutes, VoiceSession, type VoiceSessionOptions } from '../voiceSession';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -71,6 +71,45 @@ describe('VoiceSession', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('loads relay details during mic setup without starting audio or a peer', async () => {
+    const prompt = deferred<MediaStream>();
+    const getIceServers = vi.fn(async () => [{ urls: 'stun:example.org' }]);
+    const session = create({ openMicrophone: () => prompt.promise, getIceServers });
+    const opened = session.prepareMicrophone();
+    expect(getIceServers).toHaveBeenCalledOnce();
+    prompt.resolve(mic.stream);
+    await opened;
+    expect(mic.track.enabled).toBe(false);
+    expect(FakePeer.all).toHaveLength(0);
+    await session.start('them', 'call');
+    expect(getIceServers).toHaveBeenCalledOnce();
+    session.close();
+  });
+
+  it('uses the lookup from ringing without opening a microphone before Answer', async () => {
+    const openMicrophone = vi.fn(async () => mic.stream);
+    const getIceServers = vi.fn(async () => []);
+    const session = create({ openMicrophone, getIceServers });
+    const routes = requestRoutes(getIceServers);
+    expect(openMicrophone).not.toHaveBeenCalled();
+    await session.prepareMicrophone(routes);
+    expect(mic.track.enabled).toBe(false);
+    await session.start('them', 'call');
+    expect(getIceServers).toHaveBeenCalledOnce();
+    session.close();
+  });
+
+  it('refreshes credentials after a long permission prompt', async () => {
+    vi.useFakeTimers();
+    const getIceServers = vi.fn(async () => []);
+    const session = create({ getIceServers });
+    await session.prepareMicrophone();
+    vi.advanceTimersByTime(300_000);
+    await session.start('them', 'call');
+    expect(getIceServers).toHaveBeenCalledTimes(2);
+    session.close();
   });
 
   it('keeps the mic silent until the call is answered, then off after it ends', async () => {

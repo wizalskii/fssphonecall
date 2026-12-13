@@ -27,7 +27,7 @@ class FakeMedia implements MediaServer {
     return { type: 'answer', sdp: `answer-for-${sessionId}` };
   }
   async subscribe(sessionId: string, from: string, trackName: string) {
-    const error = this.subscribeErrors.shift();
+    const error = sessionId === 'session-1' ? this.subscribeErrors.shift() : undefined;
     if (error) throw error;
     this.subscriptions.push({ sessionId, from, trackName });
     return { type: 'offer', sdp: `${trackName}-for-${sessionId}` };
@@ -165,7 +165,7 @@ describe('VoiceRooms', () => {
     await bothPublished();
     await rooms.ready(call, 'pilot');
     await rooms.ready(call, 'controller');
-    expect(media.subscriptions).toEqual([]);
+    expect(messages('ctrl-conn').some(msg => msg.type === 'voice:subscribe')).toBe(false);
     expect(messages('pilot-conn').at(-1)?.type).toBe('voice:failed');
   });
 
@@ -192,6 +192,46 @@ describe('VoiceRooms', () => {
     active = false;
     await rooms.publish(call, 'pilot', offer, '0');
     expect(media.sessions).toBe(0);
+  });
+
+  it('lets the controller publish while the pilot is still waiting and deduplicates retries', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const publish = media.publish.bind(media);
+    media.publish = async (...args) => {
+      if (args[3] === 'pilot-mic') await gate;
+      return publish(...args);
+    };
+    const pilot = rooms.publish(call, 'pilot', offer, '0');
+    const duplicate = rooms.publish(call, 'pilot', offer, '0');
+    await rooms.publish(call, 'controller', offer, '0');
+    expect(messages('ctrl-conn')[0].type).toBe('voice:published');
+    expect(messages('pilot-conn')).toEqual([]);
+    release();
+    await Promise.all([pilot, duplicate]);
+    expect(media.sessions).toBe(2);
+    expect(saved.get(call.id)).toMatchObject({ pilot: {}, controller: {} });
+  });
+
+  it('starts both subscriptions together and drops late results after hangup', async () => {
+    await bothPublished();
+    await rooms.ready(call, 'pilot');
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const subscribe = media.subscribe.bind(media);
+    media.subscribe = async (...args) => {
+      const result = await subscribe(...args);
+      await gate;
+      return result;
+    };
+    const ready = rooms.ready(call, 'controller');
+    await vi.waitFor(() => expect(media.subscriptions).toHaveLength(2));
+    active = false;
+    await rooms.end(call.id);
+    release();
+    await ready;
+    expect(saved.has(call.id)).toBe(false);
+    expect(sent.some(each => each.msg.type === 'voice:subscribe')).toBe(false);
   });
 
   it('handles both sides publishing at the same moment', async () => {
